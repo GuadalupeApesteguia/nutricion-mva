@@ -1,0 +1,93 @@
+.block {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Etiqueta chica: entra desde la izquierda y su línea crece */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4a9cc9;
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity 500ms ease, transform 700ms var(--ease-out);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 1.5px;
+  background: #b9e0f4;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 700ms 150ms var(--ease-out);
+}
+
+.block[data-inview] .eyebrow {
+  opacity: 1;
+  transform: none;
+}
+
+.block[data-inview] .eyebrow::before {
+  transform: scaleX(1);
+}
+
+/* Cada palabra sale desde abajo de una "ranura" invisible */
+.slot {
+  display: inline-block;
+  overflow: hidden;
+  /* espacio extra para que no se corten acentos ni la cola de la "q" */
+  padding: 0.12em 0.04em 0.14em;
+  margin: -0.12em -0.04em -0.14em;
+  vertical-align: top;
+}
+
+.word {
+  display: inline-block;
+  transform: translateY(105%);
+  opacity: 0;
+  filter: blur(6px);
+  transition:
+    transform 900ms var(--ease-out),
+    opacity 600ms ease,
+    filter 700ms ease;
+  transition-delay: calc(var(--i) * 70ms + 120ms);
+}
+
+.block[data-inview] .word {
+  transform: none;
+  opacity: 1;
+  filter: none;
+}
+
+/* Palabra destacada: subrayado pastel que se dibuja al final */
+.em {
+  font-style: italic;
+  color: #d4809f;
+  background: linear-gradient(transparent 80%, #fadde7 80%) no-repeat 0 0 / 0% 100%;
+  transition: background-size 800ms var(--ease-out);
+  transition-delay: calc(var(--i) * 70ms + 700ms);
+}
+
+.block[data-inview] .em {
+  background-size: 100% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyebrow,
+  .eyebrow::before,
+  .word,
+  .em {
+    transition: opacity 300ms ease !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .em {
+    background-size: 100% 100%;
+  }
+}

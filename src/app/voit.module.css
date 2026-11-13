@@ -1,0 +1,813 @@
+.page {
+  --bg: #fbf8fa;
+  --card: #ffffff;
+  --line: #dcecf5;
+  --ink: #1e1a24;
+  --muted: #4a9cc9;
+  --g: #f6c6d6;
+  --g-text: #d4809f;
+  --g-h: #f0b0c5;
+  --gs: #e6f5fc;
+  --serif: "Fraunces", Georgia, serif;
+  --sans: Consolas, "Inconsolata", ui-monospace, monospace;
+  --gut: clamp(20px, 4.5vw, 64px);
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  min-height: 100vh;
+}
+
+.wrap {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0 var(--gut);
+}
+
+/* Header */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(251, 248, 250, 0.85);
+  backdrop-filter: blur(12px);
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 76px;
+}
+
+.logo {
+  font-family: var(--serif);
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+
+.logo span {
+  color: var(--g-text);
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.nav a {
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+
+.nav a:hover {
+  background: var(--gs);
+}
+
+.nav a.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Buttons */
+.btn,
+.btnGhost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.btn {
+  background: var(--g);
+  color: var(--ink);
+}
+
+.btn:hover {
+  background: var(--g-h);
+  transform: translateY(-1px);
+}
+
+.btnGhost {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.btnGhost:hover {
+  background: #fff;
+}
+
+/* Hero */
+.hero {
+  padding-top: clamp(60px, 10vw, 120px);
+  padding-bottom: clamp(60px, 8vw, 100px);
+}
+
+.h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(42px, 5.6vw, 80px);
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  color: var(--ink);
+}
+
+.h1 em,
+.h2 em {
+  font-style: italic;
+  color: var(--g-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 36px;
+}
+
+/* Sections */
+.section {
+  border-top: 1px solid var(--line);
+  padding: clamp(56px, 8vw, 110px) 0;
+}
+
+.eyebrow {
+  display: block;
+  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+
+.h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(32px, 4.5vw, 56px);
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  color: var(--ink);
+  max-width: 16ch;
+}
+
+/* Footer */
+.footer {
+  border-top: 1px solid var(--line);
+  padding: 40px 0;
+  font-size: 14px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .nav {
+    display: none;
+  }
+}
+
+/* ---- Turnero: mismo estilo que el resto de la página ---- */
+.turnero {
+  font-family: var(--sans);
+  color: var(--ink);
+}
+
+.turnero :global(.main-container) {
+  max-width: 1220px;
+  padding: 0 var(--gut);
+}
+
+/* Encabezado del turnero alineado como las demás secciones */
+.turnero :global(.main-container) > div:first-child {
+  text-align: left !important;
+  border-top: 1px solid var(--line);
+  padding-top: clamp(56px, 8vw, 110px);
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  margin-bottom: 18px !important;
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child span {
+  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.12em !important;
+  color: var(--muted) !important;
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child svg {
+  display: none;
+}
+
+.turnero :global(.main-container) > div:first-child p {
+  margin: 14px 0 0 !important;
+  color: #6b6475 !important;
+}
+
+.turnero h2,
+.turnero h3 {
+  font-family: var(--serif) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.02em;
+  color: var(--ink) !important;
+}
+
+.turnero h2 {
+  font-size: clamp(32px, 4.5vw, 56px) !important;
+  line-height: 1.08;
+}
+
+.turnero strong,
+.turnero label {
+  font-family: var(--sans);
+}
+
+/* Tarjetas */
+.turnero :global(.glass-panel) {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 1px 2px rgba(30, 26, 36, 0.04), 0 10px 30px -12px rgba(30, 26, 36, 0.12) !important;
+  backdrop-filter: none;
+}
+
+.turnero input,
+.turnero select,
+.turnero textarea {
+  border-radius: 12px !important;
+  border-color: var(--line) !important;
+}
+
+.turnero input:focus,
+.turnero select:focus,
+.turnero textarea:focus {
+  border-color: var(--g-h) !important;
+}
+
+.turnero :global(.btn-primary),
+.turnero :global(.btn-secondary) {
+  font-family: var(--sans);
+  font-size: 14.5px !important;
+}
+
+/* Cards de servicios */
+.turnero :global(.service-card) {
+  background:
+    radial-gradient(120% 60% at 100% 0%, var(--tint, #fdeef3) 0%, transparent 55%),
+    var(--card) !important;
+}
+
+.turnero :global(.service-card)[data-modality="online"] {
+  --tint: #e6f5fc;
+  --band: #b9e0f4;
+}
+
+.turnero :global(.service-card)[data-modality="presencial"] {
+  --tint: #fdeef3;
+  --band: #f6c6d6;
+}
+
+.turnero :global(.service-card)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--band);
+}
+
+.turnero :global(.service-card):hover {
+  translate: 0 -4px;
+  box-shadow: 0 2px 6px rgba(30, 26, 36, 0.04), 0 30px 60px -28px rgba(30, 26, 36, 0.28) !important;
+}
+
+.turnero :global(.service-card) > div > p:last-child {
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+/* Cards de sedes */
+.sedesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+  margin-top: 48px;
+}
+
+.sedeCard {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(30, 26, 36, 0.04), 0 10px 30px -12px rgba(30, 26, 36, 0.12);
+  transition: translate 0.25s, box-shadow 0.25s;
+}
+
+.sedeCard:hover {
+  translate: 0 -4px;
+  box-shadow: 0 2px 6px rgba(30, 26, 36, 0.04), 0 30px 60px -28px rgba(30, 26, 36, 0.28);
+}
+
+.sedeMap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--gs);
+  border-bottom: 5px solid #f6c6d6;
+}
+
+.sedeCard:nth-child(even) .sedeMap {
+  border-bottom-color: #b9e0f4;
+}
+
+.sedeMap img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s;
+}
+
+.sedeBody {
+  padding: 20px 22px 22px;
+}
+
+.sedeName {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.sedeAddress {
+  font-size: 14.5px;
+  color: #6b6475;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.sedeAddress:hover {
+  color: var(--g-text);
+  text-decoration-color: currentColor;
+}
+
+.sedeCard:hover .sedeMap img {
+  transform: scale(1.04);
+}
+
+.sedeMap {
+  overflow: hidden;
+}
+
+/* ================= Animaciones ================= */
+
+/* Hero: palabras que suben una por una */
+.hero {
+  position: relative;
+}
+
+.word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.45em);
+  filter: blur(6px);
+  animation: wordIn 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes wordIn {
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* Subrayado pastel que se dibuja bajo "querés estar" */
+.h1 em.word {
+  background: linear-gradient(transparent 82%, #fadde7 82%) no-repeat 0 0 / 0% 100%;
+  animation: wordIn 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards,
+    underline 0.9s 1.1s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+}
+
+@keyframes underline {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+.actions {
+  opacity: 0;
+  animation: fadeUp 0.8s 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Manchas de color flotando detrás del hero */
+.blobs {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.hero > :not(.blobs) {
+  position: relative;
+  z-index: 1;
+}
+
+.blobPink,
+.blobBlue {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.7;
+}
+
+.blobPink {
+  width: clamp(220px, 32vw, 420px);
+  aspect-ratio: 1;
+  background: #fadde7;
+  right: 6%;
+  top: 4%;
+  animation: drift 14s ease-in-out infinite alternate;
+}
+
+.blobBlue {
+  width: clamp(180px, 24vw, 320px);
+  aspect-ratio: 1;
+  background: #d6eefa;
+  right: 26%;
+  top: 38%;
+  animation: drift 18s ease-in-out -6s infinite alternate-reverse;
+}
+
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-40px, 30px) scale(1.08);
+  }
+  100% {
+    transform: translate(30px, -20px) scale(0.95);
+  }
+}
+
+/* Botones: flecha que se mueve al pasar el mouse */
+.btn,
+.btnGhost {
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.btn:hover {
+  box-shadow: 0 10px 24px -10px rgba(240, 176, 197, 0.9);
+}
+
+/* Aparición al hacer scroll (navegadores que lo soportan) */
+@supports (animation-timeline: view()) {
+  .section > *:not([data-title-block]),
+  .sedeCard,
+  .turnero :global(.glass-panel) {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+
+  .sedeCard:nth-child(2) { animation-range: entry 8% entry 63%; }
+  .sedeCard:nth-child(3) { animation-range: entry 16% entry 71%; }
+  .sedeCard:nth-child(4) { animation-range: entry 24% entry 79%; }
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(40px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Respetar a quien prefiere menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .word,
+  .actions,
+  .h1 em.word,
+  .blobPink,
+  .blobBlue,
+  .section > *:not([data-title-block]),
+  .sedeCard,
+  .turnero :global(.glass-panel) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .h1 em.word {
+    background-size: 100% 100%;
+  }
+}
+
+.turnero :global(.service-card) {
+  transition: translate 0.25s, box-shadow 0.25s !important;
+}
+
+/* Hero en dos columnas: título + plato */
+.heroGrid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+
+@media (max-width: 860px) {
+  .heroGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Cards de servicio: solo título, toda la card es clickeable */
+.turnero :global(.service-card-arrow) {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f6c6d6;
+  color: var(--ink);
+  transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s;
+}
+
+.turnero :global(.service-card):hover :global(.service-card-arrow) {
+  transform: translateX(4px);
+  background: #f0b0c5;
+}
+
+.turnero :global(.service-card):active {
+  scale: 0.98;
+}
+
+.turnero :global(.service-card):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ================= Indicador de pasos del turnero ================= */
+.turnero :global(.stepper) {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto 40px;
+  padding: 22px 12px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(30, 26, 36, 0.04), 0 18px 40px -24px rgba(30, 26, 36, 0.25);
+}
+
+/* Línea que une los pasos y se llena con el progreso */
+.turnero :global(.stepper-track) {
+  position: absolute;
+  top: 40px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 3px;
+  border-radius: 3px;
+  background: #e6eef3;
+  overflow: hidden;
+}
+
+.turnero :global(.stepper-fill) {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #f6c6d6, #f0b0c5 50%, #b9e0f4);
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 650ms var(--ease-in-out);
+}
+
+.turnero :global(.stepper-list) {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.turnero :global(.stepper-btn) {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: default;
+}
+
+.turnero :global(.stepper-btn:not(:disabled)) {
+  cursor: pointer;
+}
+
+.turnero :global(.stepper-btn:focus-visible) :global(.stepper-dot) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.turnero :global(.stepper-dot) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  background: #fff;
+  color: #9a93a3;
+  border: 1.5px solid #dcecf5;
+  transition: background 300ms ease, color 300ms ease, border-color 300ms ease, transform 200ms var(--ease-out);
+}
+
+/* Paso actual: oscuro, aparece con un pop y un halo que late */
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-dot) {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+  animation: stepPop 420ms var(--ease-out) both;
+}
+
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-dot)::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #f6c6d6;
+  animation: stepHalo 2.4s ease-out 0.4s infinite;
+}
+
+/* Paso completado: rosa pastel con la tilde que se dibuja */
+.turnero :global(.stepper-item[data-state="done"]) :global(.stepper-dot) {
+  background: #f6c6d6;
+  color: var(--ink);
+  border-color: #f6c6d6;
+  animation: stepPop 380ms var(--ease-out) both;
+}
+
+.turnero :global(.stepper-btn:not(:disabled):hover) :global(.stepper-dot) {
+  transform: scale(1.08);
+}
+
+.turnero :global(.stepper-check) path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: stepCheck 380ms 120ms var(--ease-out) forwards;
+}
+
+.turnero :global(.stepper-label) {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #9a93a3;
+  transition: color 300ms ease;
+  text-align: center;
+}
+
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-label) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.turnero :global(.stepper-item[data-state="done"]) :global(.stepper-label) {
+  color: #c06f8c;
+}
+
+@keyframes stepPop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes stepHalo {
+  0% { opacity: 0.9; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes stepCheck {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (max-width: 520px) {
+  .turnero :global(.stepper-label) {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnero :global(.stepper-dot),
+  .turnero :global(.stepper-dot)::after,
+  .turnero :global(.stepper-check) path {
+    animation: none !important;
+  }
+  .turnero :global(.stepper-check) path {
+    stroke-dashoffset: 0;
+  }
+  .turnero :global(.stepper-fill) {
+    transition: none;
+  }
+}
+
+/* Anillo que se completa en el paso actual a medida que se cargan datos */
+.turnero :global(.stepper-ring) {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.turnero :global(.stepper-ring) circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.turnero :global(.stepper-ring-bg) {
+  stroke: #f3eef1;
+}
+
+.turnero :global(.stepper-ring-fg) {
+  stroke: #f0b0c5;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 500ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* el halo que late se apaga apenas empezás a cargar datos */
+.turnero :global(.stepper-item[data-loading="true"]) :global(.stepper-dot)::after {
+  animation: none;
+  opacity: 0;
+}
+
+/* la línea avanza un poco más suave cuando se carga de a partes */
+.turnero :global(.stepper-fill) {
+  transition: transform 550ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Acciones del encabezado: Ver mis datos + Reservar turno */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .headerActions .btn {
+    display: none;
+  }
+}
