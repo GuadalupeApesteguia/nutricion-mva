@@ -107,41 +107,49 @@ export default async function MisDatosPage({
         {!user ? (
           /* ---------- Sin sesión: tarjeta de ingreso ---------- */
           <section className={s.loginCard}>
-            <span className={s.eyebrow}>Área de pacientes</span>
-            <h1 className={s.title}>
-              Tus datos, <em>tu evolución</em>.
-            </h1>
-            <p className={s.lead}>
-              Ingresá con tu cuenta de Google para ver tus mediciones,
-              antropometrías y el progreso de tus consultas.
-            </p>
-
-            <GoogleLoginButton disabled={!isSupabaseConfigured} />
-
-            {error === "login" && (
-              <p className={s.error} role="alert">
-                No pudimos completar el ingreso. Probá de nuevo.
-                {motivo && <span className={s.reason}>Motivo: {motivo}</span>}
+            <div className={s.loginText}>
+              <span className={s.eyebrow}>Para pacientes</span>
+              <h1 className={s.title}>
+                Tu <em>espacio</em>
+              </h1>
+              <p className={s.lead}>
+                Tus mediciones, tu plan y tus turnos en un solo lugar.
               </p>
-            )}
-            {sessionError && (
-              <p className={s.error} role="alert">
-                No pudimos consultar tu sesión.
-                <span className={s.reason}>Motivo: {sessionError}</span>
-              </p>
-            )}
-            {!isSupabaseConfigured && (
-              <p className={s.notice}>
-                El ingreso todavía no está activado: falta conectar el
-                proyecto de Supabase (ver .env.local.example).
-              </p>
-            )}
+            </div>
 
-            <p className={s.privacy}>
-              Usamos tu cuenta de Google solo para identificarte. Tus datos de
-              salud son privados: solo vos y la Lic. Virginia Apesteguia pueden
-              verlos.
-            </p>
+            <div className={s.loginBox}>
+              <GoogleLoginButton disabled={!isSupabaseConfigured} />
+
+              {error === "login" && (
+                <p className={s.error} role="alert">
+                  No pudimos completar el ingreso. Probá de nuevo.
+                  {motivo && <span className={s.reason}>Motivo: {motivo}</span>}
+                </p>
+              )}
+              {sessionError && (
+                <p className={s.error} role="alert">
+                  No pudimos consultar tu sesión.
+                  <span className={s.reason}>Motivo: {sessionError}</span>
+                </p>
+              )}
+              {!isSupabaseConfigured && (
+                <p className={s.notice}>
+                  El ingreso todavía no está activado: falta conectar el
+                  proyecto de Supabase (ver .env.local.example).
+                </p>
+              )}
+
+              <p className={s.altLink}>
+                ¿Todavía no sos paciente?{" "}
+                <Link href="/#turnero">Reservá tu primera consulta</Link>
+              </p>
+
+              <p className={s.privacy}>
+                Usamos tu cuenta de Google solo para identificarte. Tus datos
+                de salud son privados: solo vos y la Lic. Virginia Apesteguia
+                pueden verlos.
+              </p>
+            </div>
           </section>
         ) : (
           /* ---------- Con sesión: panel del paciente ---------- */
@@ -160,6 +168,21 @@ export default async function MisDatosPage({
                 </h1>
                 <p className={s.email}>{user.email}</p>
               </div>
+
+              {turnos && turnos.length > 0 && (
+                <div className={s.nextTurno}>
+                  <div>
+                    <span className={s.nextTurnoLabel}>Próximo turno</span>
+                    <p className={s.nextTurnoDate}>
+                      {formatDate(turnos[0].date)} · {turnos[0].time} h
+                    </p>
+                  </div>
+                  <Link href="/#turnero" className={s.nextTurnoBtn}>
+                    Reprogramar
+                  </Link>
+                </div>
+              )}
+
               <form action="/auth/signout" method="post" className={s.signout}>
                 <button type="submit" className={s.ghostBtn}>
                   Cerrar sesión

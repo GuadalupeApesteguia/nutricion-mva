@@ -20,26 +20,17 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  MapPin,
-  Ruler,
-  Activity,
   Calendar as CalendarIcon,
-  User,
-  Phone,
-  Mail,
-  FileText,
-  Sparkles,
   ArrowRight,
-  ShieldCheck,
   Download,
   Send,
   RotateCcw,
 } from "lucide-react";
 
 export default function TurneroOnline() {
-  // Step state (1: Servicio, 2: Fecha y Hora, 3: Datos, 4: Confirmado)
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  // Una vez confirmado el turno se muestra la pantalla de "¡Listo!"
+  // en lugar del formulario.
+  const [confirmed, setConfirmed] = useState<boolean>(false);
 
   // Filters & selections
   const [modalityFilter, setModalityFilter] = useState<Modality | "all">("presencial");
@@ -62,18 +53,6 @@ export default function TurneroOnline() {
     useState<Appointment | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [emailNotice, setEmailNotice] = useState<"enviado" | "simulado" | "error" | null>(null);
-
-  // Avance dentro del paso actual (0 a 1): hace que la barra de pasos
-  // vaya "cargando" a medida que se completan los datos.
-  const requiredFields = [formData.fullName, formData.idNumber, formData.phone, formData.email];
-  const stepProgress =
-    currentStep === 2
-      ? (selectedDate ? 0.5 : 0) + (selectedTime ? 0.5 : 0)
-      : currentStep === 3
-      ? requiredFields.filter((v) => v.trim().length > 0).length / requiredFields.length
-      : 0;
-  const overallProgress = Math.min(1, (currentStep - 1 + stepProgress) / 3);
-
   const [bookingError, setBookingError] = useState<string | null>(null);
 
   // Horarios ya reservados por cualquier paciente. Si no se pueden consultar,
@@ -170,15 +149,6 @@ export default function TurneroOnline() {
     return busySlots.filter((b) => b.date === selectedDate).map((b) => b.time);
   }, [selectedDate, busySlots]);
 
-  // Handle service select
-  const handleSelectService = (service: Service) => {
-    setSelectedService(service);
-    setCurrentStep(2);
-    // Smooth scroll to turnero
-    const el = document.getElementById("turnero");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  };
-
   // Validate form
   const validateForm = () => {
     const errors: { [key: string]: string } = {};
@@ -196,11 +166,13 @@ export default function TurneroOnline() {
   // Handle booking submission
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm() || !selectedService || !selectedDate || !selectedTime || isSubmitting)
+    if (!selectedService || !selectedDate || !selectedTime) {
+      setBookingError("Elegí un servicio, un día y un horario antes de confirmar.");
       return;
+    }
+    if (!validateForm() || isSubmitting) return;
 
     setIsSubmitting(true);
-
     setBookingError(null);
 
     // La modalidad que eligió el paciente, si el servicio la ofrece
@@ -226,7 +198,6 @@ export default function TurneroOnline() {
         // Otro paciente reservó ese horario mientras se completaban los datos
         setBookingError(data.error);
         setSelectedTime("");
-        setCurrentStep(2);
         await loadBusySlots();
         return;
       }
@@ -237,7 +208,7 @@ export default function TurneroOnline() {
 
       setCreatedAppointment(data.appointment);
       setEmailNotice(data.email);
-      setCurrentStep(4);
+      setConfirmed(true);
       void loadBusySlots();
     } catch (err) {
       console.error("Error al reservar:", err);
@@ -277,8 +248,24 @@ export default function TurneroOnline() {
       notes: "",
     });
     setCreatedAppointment(null);
-    setCurrentStep(1);
+    setConfirmed(false);
   };
+
+  const labelStyle: React.CSSProperties = {
+    display: "block",
+    fontSize: "0.8rem",
+    fontWeight: 700,
+    color: "var(--text-body)",
+    marginBottom: "6px",
+  };
+  const inputStyle = (hasError?: string): React.CSSProperties => ({
+    width: "100%",
+    padding: "10px 13px",
+    borderRadius: "var(--radius-sm)",
+    border: hasError ? "1.5px solid #dc2626" : "1.5px solid var(--border-medium)",
+    fontSize: "0.88rem",
+    backgroundColor: "#ffffff",
+  });
 
   return (
     <section
@@ -319,7 +306,7 @@ export default function TurneroOnline() {
           </div>
 
           <RevealTitle
-            segments={[{ text: "Reservá tu Consulta en" }, { text: "Simples Pasos", em: true }]}
+            segments={[{ text: "Reservá tu" }, { text: "Turno", em: true }]}
             style={{ marginBottom: "10px" }}
           />
           <p
@@ -330,1414 +317,594 @@ export default function TurneroOnline() {
               margin: "0 auto",
             }}
           >
-            Elegí la modalidad que mejor se adapte a vos, seleccioná fecha y
-            horario disponible y confirmá en el acto.
+            Elegí la modalidad y el servicio, seleccioná fecha y horario
+            disponible y confirmá en el acto.
           </p>
         </div>
 
-        {/* Step Progression Bar */}
-        <nav className="stepper" aria-label="Pasos para reservar">
-          <div
-            className="stepper-track"
-            style={{ "--progress": overallProgress } as React.CSSProperties}
-            aria-hidden="true"
+        {!confirmed && bookingError && (
+          <p
+            role="alert"
+            style={{
+              color: "#dc2626",
+              fontWeight: 600,
+              marginBottom: "16px",
+              textAlign: "center",
+            }}
           >
-            <span className="stepper-fill" />
-          </div>
-          <ol className="stepper-list">
-            {[
-              { num: 1, label: "Servicio" },
-              { num: 2, label: "Fecha y Hora" },
-              { num: 3, label: "Tus Datos" },
-              { num: 4, label: "Confirmación" },
-            ].map((step) => {
-              const isCompleted = currentStep > step.num;
-              const isCurrent = currentStep === step.num;
-              const canGoBack = isCompleted && currentStep !== 4;
-              const state = isCompleted ? "done" : isCurrent ? "current" : "todo";
+            {bookingError}
+          </p>
+        )}
 
-              return (
-                <li
-                  key={step.num}
-                  className="stepper-item"
-                  data-state={state}
-                  data-loading={isCurrent && stepProgress > 0 ? "true" : undefined}
-                >
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    disabled={!canGoBack}
-                    onClick={() => canGoBack && setCurrentStep(step.num)}
-                    aria-current={isCurrent ? "step" : undefined}
-                    aria-label={`Paso ${step.num}: ${step.label}${isCompleted ? " (completado)" : ""}`}
-                  >
-                    {/* key cambia con el estado para re-disparar la animación de entrada */}
-                    <span key={state} className="stepper-dot">
-                      {isCompleted ? (
-                        <svg viewBox="0 0 24 24" width="18" height="18" className="stepper-check" aria-hidden="true">
-                          <path d="M5 12.5l4.5 4.5L19 7.5" />
-                        </svg>
-                      ) : (
-                        step.num
-                      )}
-                      {isCurrent && (
-                        <svg className="stepper-ring" viewBox="0 0 44 44" aria-hidden="true">
-                          <circle className="stepper-ring-bg" cx="22" cy="22" r="20.5" />
-                          <circle
-                            className="stepper-ring-fg"
-                            cx="22"
-                            cy="22"
-                            r="20.5"
-                            pathLength={100}
-                            style={{ strokeDashoffset: 100 - stepProgress * 100 }}
-                          />
-                        </svg>
-                      )}
-                    </span>
-                    <span className="stepper-label">{step.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-
-        {/* STEP 1: SELECT SERVICE & MODALITY */}
-        {currentStep === 1 && (
-          <div className="animate-fade-in" id="servicios">
-            {/* Filter Pills */}
+        {!confirmed ? (
+          <div className="animate-fade-in turnero-grid">
+            {/* Columna principal: servicio + día + horario */}
             <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: "10px",
-                marginBottom: "30px",
-                flexWrap: "wrap",
-              }}
+              className="glass-panel"
+              style={{ borderRadius: "var(--radius-lg)", padding: "30px 32px" }}
             >
-              {(
-                [
-                  { id: "presencial", label: "Presencial" },
-                  { id: "online", label: "Virtual" },
-                ] as { id: Modality; label: string }[]
-              ).map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  aria-pressed={modalityFilter === pill.id}
-                  onClick={() => setModalityFilter(pill.id)}
-                  style={{
-                    padding: "8px 20px",
-                    borderRadius: "var(--radius-full)",
-                    fontSize: "0.88rem",
-                    fontWeight: 600,
-                    border:
-                      modalityFilter === pill.id
-                        ? "1.5px solid var(--text-dark)"
-                        : "1px solid var(--border-medium)",
-                    backgroundColor:
-                      modalityFilter === pill.id
-                        ? "var(--text-dark)"
-                        : "#ffffff",
-                    color:
-                      modalityFilter === pill.id
-                        ? "#ffffff"
-                        : "var(--text-body)",
-                    boxShadow:
-                      modalityFilter === pill.id
-                        ? "0 4px 12px rgba(240, 176, 197, 0.2)"
-                        : "none",
-                    transition: "all var(--tr-fast)",
-                  }}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Services Grid */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-                gap: "24px",
-              }}
-            >
-              {filteredServices.map((service) => {
-                const isPresencial = service.modalities.includes("presencial");
-
-                return (
+              {/* 1. Tipo de consulta */}
+              <p className="turnero-step-label">1 · Tipo de consulta</p>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  flexWrap: "wrap",
+                  marginBottom: "14px",
+                }}
+              >
+                {(
+                  [
+                    { id: "presencial", label: "Presencial" },
+                    { id: "online", label: "Virtual" },
+                  ] as { id: Modality; label: string }[]
+                ).map((pill) => (
                   <button
-                    key={service.id}
+                    key={pill.id}
                     type="button"
-                    onClick={() => handleSelectService(service)}
-                    className="glass-panel service-card"
-                    data-modality={isPresencial ? "presencial" : "online"}
-                    aria-label={`${service.name}: elegir fecha y horario`}
+                    aria-pressed={modalityFilter === pill.id}
+                    onClick={() => setModalityFilter(pill.id)}
                     style={{
-                      borderRadius: "var(--radius-lg)",
-                      padding: "30px 28px 26px",
-                      minHeight: "180px",
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      alignItems: "stretch",
-                      gap: "20px",
-                      textAlign: "left",
-                      cursor: "pointer",
-                      width: "100%",
-                      position: "relative",
-                      overflow: "hidden",
+                      padding: "7px 16px",
+                      borderRadius: "var(--radius-full)",
+                      fontSize: "0.84rem",
+                      fontWeight: 600,
+                      border:
+                        modalityFilter === pill.id
+                          ? "1.5px solid var(--text-dark)"
+                          : "1px solid var(--border-medium)",
+                      backgroundColor:
+                        modalityFilter === pill.id ? "var(--text-dark)" : "#ffffff",
+                      color: modalityFilter === pill.id ? "#ffffff" : "var(--text-body)",
                     }}
                   >
-                    {/* Solo el título (la info se agrega más adelante) */}
-                    <h3
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  marginBottom: "32px",
+                }}
+              >
+                {filteredServices.map((service) => {
+                  const isSelected = selectedService?.id === service.id;
+                  return (
+                    <button
+                      key={service.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedService(service)}
                       style={{
-                        fontSize: "1.7rem",
-                        lineHeight: 1.12,
-                        fontWeight: 700,
-                        color: "var(--primary-900)",
-                        margin: 0,
+                        padding: "10px 18px",
+                        borderRadius: "var(--radius-full)",
+                        fontSize: "0.9rem",
+                        fontWeight: isSelected ? 700 : 500,
+                        textAlign: "left",
+                        border: isSelected
+                          ? "1.5px solid var(--primary-400)"
+                          : "1px solid var(--border-medium)",
+                        backgroundColor: isSelected ? "var(--primary-400)" : "#ffffff",
+                        color: isSelected ? "var(--primary-950)" : "var(--text-body)",
                       }}
                     >
                       {service.name}
-                    </h3>
-                    <span className="service-card-arrow" aria-hidden="true">
-                      <ArrowRight size={18} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: SELECT DATE & TIME */}
-        {currentStep === 2 && selectedService && (
-          <div className="animate-fade-in">
-            {/* Selected Service Card Summary */}
-            <div
-              className="glass-panel"
-              style={{
-                borderRadius: "var(--radius-lg)",
-                padding: "16px 22px",
-                marginBottom: "28px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: "14px",
-                borderLeft: "4px solid var(--primary-600)",
-              }}
-            >
-              <div>
-                <span
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    color: "var(--primary-700)",
-                  }}
-                >
-                  Servicio seleccionado:
-                </span>
-                <h3
-                  style={{
-                    fontSize: "1.15rem",
-                    fontWeight: 700,
-                    color: "var(--primary-900)",
-                  }}
-                >
-                  {selectedService.name}
-                </h3>
-                <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                  Duración: {selectedService.duration} · Modalidad:{" "}
-                  {selectedService.modalities.join(" / ")}
-                </p>
-              </div>
-              <button
-                onClick={() => setCurrentStep(1)}
-                className="btn-secondary"
-                style={{ padding: "6px 14px", fontSize: "0.82rem" }}
-              >
-                Cambiar Servicio
-              </button>
-            </div>
-
-            {bookingError && (
-              <p role="alert" style={{ color: "#dc2626", fontWeight: 600, marginBottom: "16px" }}>
-                {bookingError}
-              </p>
-            )}
-
-            {/* Calendar & Time Slots Grid */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1.1fr 1fr",
-                gap: "28px",
-              }}
-              className="calendar-grid"
-            >
-              {/* Calendar Column */}
-              <div
-                className="glass-panel"
-                style={{
-                  borderRadius: "var(--radius-lg)",
-                  padding: "24px",
-                }}
-              >
-                {/* Month navigation */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: "20px",
-                  }}
-                >
-                  <h3
-                    style={{
-                      fontSize: "1.2rem",
-                      fontWeight: 700,
-                      color: "var(--primary-900)",
-                    }}
-                  >
-                    {monthNames[calendarMonth.getMonth()]}{" "}
-                    {calendarMonth.getFullYear()}
-                  </h3>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    <button
-                      onClick={handlePrevMonth}
-                      style={{
-                        padding: "6px",
-                        borderRadius: "var(--radius-sm)",
-                        border: "1px solid var(--border-medium)",
-                        backgroundColor: "#ffffff",
-                        color: "var(--primary-800)",
-                      }}
-                      aria-label="Mes anterior"
-                    >
-                      <ChevronLeft size={18} />
                     </button>
-                    <button
-                      onClick={handleNextMonth}
-                      style={{
-                        padding: "6px",
-                        borderRadius: "var(--radius-sm)",
-                        border: "1px solid var(--border-medium)",
-                        backgroundColor: "#ffffff",
-                        color: "var(--primary-800)",
-                      }}
-                      aria-label="Mes siguiente"
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Weekday headers */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(7, 1fr)",
-                    textAlign: "center",
-                    marginBottom: "10px",
-                    fontWeight: 600,
-                    fontSize: "0.78rem",
-                    color: "var(--text-light)",
-                  }}
-                >
-                  <span>Lun</span>
-                  <span>Mar</span>
-                  <span>Mié</span>
-                  <span>Jue</span>
-                  <span>Vie</span>
-                  <span style={{ color: "#c2410c" }}>Sáb</span>
-                  <span style={{ color: "#c2410c" }}>Dom</span>
-                </div>
-
-                {/* Days matrix */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(7, 1fr)",
-                    gap: "6px",
-                  }}
-                >
-                  {calendarDays.map((item, idx) => {
-                    if (!item) {
-                      return <div key={`empty-${idx}`} />;
-                    }
-
-                    const isSelected = selectedDate === item.dateStr;
-
-                    return (
-                      <button
-                        key={item.dateStr}
-                        disabled={item.isDisabled}
-                        onClick={() => {
-                          setSelectedDate(item.dateStr);
-                          setSelectedTime(""); // Reset time when date changes
-                        }}
-                        style={{
-                          aspectRatio: "1",
-                          borderRadius: "var(--radius-sm)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "0.88rem",
-                          fontWeight: isSelected ? 800 : 500,
-                          backgroundColor: isSelected
-                            ? "var(--primary-300)"
-                            : item.isDisabled
-                            ? "rgba(0,0,0,0.02)"
-                            : "#ffffff",
-                          color: isSelected
-                            ? "var(--text-dark)"
-                            : item.isDisabled
-                            ? "#cbd5e1"
-                            : "var(--text-dark)",
-                          border: isSelected
-                            ? "2px solid var(--primary-400)"
-                            : item.isDisabled
-                            ? "1px dashed rgba(0,0,0,0.06)"
-                            : "1px solid var(--border-light)",
-                          cursor: item.isDisabled ? "not-allowed" : "pointer",
-                          boxShadow: isSelected
-                            ? "0 4px 10px rgba(240, 176, 197, 0.25)"
-                            : "none",
-                          transition: "all var(--tr-fast)",
-                        }}
-                      >
-                        {item.dayNumber}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p
-                  style={{
-                    fontSize: "0.78rem",
-                    color: "var(--text-light)",
-                    marginTop: "16px",
-                    textAlign: "center",
-                  }}
-                >
-                  * Horarios de atención: Lunes a Viernes. Sábados y Domingos
-                  cerrado.
-                </p>
+                  );
+                })}
               </div>
 
-              {/* Time Slots Column */}
+              {/* 2. Día */}
+              <p className="turnero-step-label">2 · Día</p>
               <div
-                className="glass-panel"
                 style={{
-                  borderRadius: "var(--radius-lg)",
-                  padding: "24px",
                   display: "flex",
-                  flexDirection: "column",
+                  alignItems: "center",
                   justifyContent: "space-between",
+                  marginBottom: "18px",
                 }}
               >
-                <div>
-                  <h3
-                    style={{
-                      fontSize: "1.15rem",
-                      fontWeight: 700,
-                      color: "var(--primary-900)",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    Horarios Disponibles
-                  </h3>
-
-                  {selectedDate ? (
-                    <p
-                      style={{
-                        fontSize: "0.85rem",
-                        color: "var(--primary-700)",
-                        fontWeight: 600,
-                        marginBottom: "18px",
-                      }}
-                    >
-                      Para el día:{" "}
-                      {new Date(selectedDate + "T12:00:00").toLocaleDateString(
-                        "es-AR",
-                        {
-                          weekday: "long",
-                          day: "numeric",
-                          month: "long",
-                        }
-                      )}
-                    </p>
-                  ) : (
-                    <p
-                      style={{
-                        fontSize: "0.85rem",
-                        color: "var(--text-muted)",
-                        marginBottom: "18px",
-                      }}
-                    >
-                      👈 Seleccioná un día hábil en el calendario para ver los
-                      horarios.
-                    </p>
-                  )}
-
-                  {selectedDate ? (
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fill, minmax(88px, 1fr))",
-                        gap: "10px",
-                        maxHeight: "320px",
-                        overflowY: "auto",
-                        paddingRight: "4px",
-                      }}
-                    >
-                      {AVAILABLE_SLOTS.map((slot) => {
-                        const isBooked =
-                          bookedSlotsForSelectedDate.includes(slot);
-                        const isSelected = selectedTime === slot;
-
-                        return (
-                          <button
-                            key={slot}
-                            disabled={isBooked}
-                            onClick={() => {
-                              setSelectedTime(slot);
-                              setBookingError(null);
-                            }}
-                            style={{
-                              padding: "10px 6px",
-                              borderRadius: "var(--radius-sm)",
-                              fontSize: "0.88rem",
-                              fontWeight: 700,
-                              textAlign: "center",
-                              backgroundColor: isSelected
-                                ? "var(--primary-300)"
-                                : isBooked
-                                ? "#f1f5f9"
-                                : "#ffffff",
-                              color: isSelected
-                                ? "var(--text-dark)"
-                                : isBooked
-                                ? "#94a3b8"
-                                : "var(--primary-900)",
-                              border: isSelected
-                                ? "2px solid var(--primary-300)"
-                                : isBooked
-                                ? "1px dashed #cbd5e1"
-                                : "1.5px solid var(--primary-200)",
-                              cursor: isBooked ? "not-allowed" : "pointer",
-                              boxShadow: isSelected
-                                ? "0 4px 10px rgba(240, 176, 197, 0.2)"
-                                : "none",
-                              transition: "all var(--tr-fast)",
-                              position: "relative",
-                            }}
-                          >
-                            <span>{slot} hs</span>
-                            {isBooked && (
-                              <span
-                                style={{
-                                  display: "block",
-                                  fontSize: "0.62rem",
-                                  fontWeight: 600,
-                                  color: "#dc2626",
-                                  marginTop: "2px",
-                                }}
-                              >
-                                Ocupado
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        padding: "40px 20px",
-                        textAlign: "center",
-                        backgroundColor: "var(--bg-subtle)",
-                        borderRadius: "var(--radius-md)",
-                        color: "var(--text-light)",
-                      }}
-                    >
-                      <Clock size={32} style={{ margin: "0 auto 10px auto" }} />
-                      <p style={{ fontSize: "0.9rem" }}>
-                        Seleccioná una fecha en el calendario
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Next Step Button */}
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    marginTop: "24px",
-                    gap: "12px",
-                  }}
-                >
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "var(--primary-900)" }}>
+                  {monthNames[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
+                </h3>
+                <div style={{ display: "flex", gap: "6px" }}>
                   <button
-                    onClick={() => setCurrentStep(1)}
-                    className="btn-secondary"
-                    style={{ padding: "10px 18px", fontSize: "0.9rem" }}
+                    onClick={handlePrevMonth}
+                    style={{
+                      padding: "6px",
+                      borderRadius: "50%",
+                      border: "1px solid var(--border-medium)",
+                      backgroundColor: "#ffffff",
+                      color: "var(--primary-800)",
+                    }}
+                    aria-label="Mes anterior"
                   >
-                    Volver
+                    <ChevronLeft size={16} />
                   </button>
-
                   <button
-                    disabled={!selectedDate || !selectedTime}
-                    onClick={() => setCurrentStep(3)}
-                    className="btn-primary"
+                    onClick={handleNextMonth}
                     style={{
-                      padding: "10px 22px",
-                      fontSize: "0.9rem",
-                      opacity: !selectedDate || !selectedTime ? 0.5 : 1,
-                      cursor:
-                        !selectedDate || !selectedTime
-                          ? "not-allowed"
-                          : "pointer",
+                      padding: "6px",
+                      borderRadius: "50%",
+                      border: "1px solid var(--border-medium)",
+                      backgroundColor: "#ffffff",
+                      color: "var(--primary-800)",
                     }}
+                    aria-label="Mes siguiente"
                   >
-                    <span>Continuar a tus Datos</span>
-                    <ArrowRight size={16} />
+                    <ChevronRight size={16} />
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: PATIENT DATA FORM */}
-        {currentStep === 3 && selectedService && (
-          <div className="animate-fade-in" style={{ maxWidth: "680px", margin: "0 auto" }}>
-            {/* Appointment Recap Mini Card */}
-            <div
-              className="glass-panel"
-              style={{
-                borderRadius: "var(--radius-lg)",
-                padding: "16px 20px",
-                marginBottom: "24px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: "10px",
-                backgroundColor: "var(--primary-50)",
-                border: "1px solid var(--primary-200)",
-              }}
-            >
-              <div>
-                <p
-                  style={{
-                    fontSize: "0.78rem",
-                    fontWeight: 700,
-                    color: "var(--primary-700)",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  Turno a Reservar:
-                </p>
-                <p
-                  style={{
-                    fontSize: "1rem",
-                    fontWeight: 800,
-                    color: "var(--primary-900)",
-                  }}
-                >
-                  {selectedService.name}
-                </p>
-                <p
-                  style={{
-                    fontSize: "0.85rem",
-                    color: "var(--text-muted)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                  }}
-                >
-                  <CalendarIcon size={14} />
-                  {selectedDate} a las {selectedTime} hs
-                </p>
-              </div>
-
-              <button
-                onClick={() => setCurrentStep(2)}
-                className="btn-secondary"
-                style={{ padding: "6px 12px", fontSize: "0.8rem" }}
-              >
-                Cambiar Fecha
-              </button>
-            </div>
-
-            {/* Form */}
-            <form
-              onSubmit={handleConfirmBooking}
-              className="glass-panel"
-              style={{
-                borderRadius: "var(--radius-lg)",
-                padding: "32px",
-                boxShadow: "var(--shadow-md)",
-              }}
-            >
-              <h3
-                style={{
-                  fontSize: "1.3rem",
-                  fontWeight: 800,
-                  color: "var(--primary-950)",
-                  marginBottom: "6px",
-                }}
-              >
-                Completá tus Datos
-              </h3>
-              <p
-                style={{
-                  fontSize: "0.88rem",
-                  color: "var(--text-muted)",
-                  marginBottom: "24px",
-                }}
-              >
-                Ingresá tus datos de contacto para coordinar la consulta y
-                recibir el recordatorio.
-              </p>
 
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "18px",
-                  marginBottom: "18px",
+                  gridTemplateColumns: "repeat(7, 1fr)",
+                  textAlign: "center",
+                  marginBottom: "8px",
+                  fontWeight: 600,
+                  fontSize: "0.76rem",
+                  color: "var(--text-light)",
                 }}
-                className="form-grid"
               >
-                {/* Full Name */}
-                <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
-                      color: "var(--text-body)",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    Nombre y Apellido *
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <User
-                      size={16}
-                      color="var(--text-light)"
-                      style={{
-                        position: "absolute",
-                        left: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
+                <span>Lun</span>
+                <span>Mar</span>
+                <span>Mié</span>
+                <span>Jue</span>
+                <span>Vie</span>
+                <span style={{ color: "#c2410c" }}>Sáb</span>
+                <span style={{ color: "#c2410c" }}>Dom</span>
+              </div>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(7, 1fr)",
+                  gap: "6px",
+                  marginBottom: "14px",
+                }}
+              >
+                {calendarDays.map((item, idx) => {
+                  if (!item) return <div key={`empty-${idx}`} />;
+                  const isSelected = selectedDate === item.dateStr;
+                  return (
+                    <button
+                      key={item.dateStr}
+                      disabled={item.isDisabled}
+                      onClick={() => {
+                        setSelectedDate(item.dateStr);
+                        setSelectedTime("");
+                        setBookingError(null);
                       }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Ej. Juan Pérez"
-                      value={formData.fullName}
-                      onChange={(e) =>
-                        setFormData({ ...formData, fullName: e.target.value })
-                      }
                       style={{
-                        width: "100%",
-                        padding: "11px 12px 11px 38px",
+                        aspectRatio: "1",
                         borderRadius: "var(--radius-sm)",
-                        border: formErrors.fullName
-                          ? "1.5px solid #dc2626"
-                          : "1.5px solid var(--border-medium)",
-                        fontSize: "0.9rem",
-                        backgroundColor: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "0.86rem",
+                        fontWeight: isSelected ? 700 : 500,
+                        backgroundColor: isSelected
+                          ? "var(--accent-sage)"
+                          : item.isDisabled
+                          ? "rgba(0,0,0,0.02)"
+                          : "#ffffff",
+                        color: isSelected
+                          ? "var(--text-dark)"
+                          : item.isDisabled
+                          ? "#cbd5e1"
+                          : "var(--text-dark)",
+                        border: isSelected
+                          ? "2px solid var(--accent-sage)"
+                          : item.isDisabled
+                          ? "1px dashed rgba(0,0,0,0.06)"
+                          : "1px solid var(--border-light)",
+                        cursor: item.isDisabled ? "not-allowed" : "pointer",
                       }}
-                    />
-                  </div>
+                    >
+                      {item.dayNumber}
+                    </button>
+                  );
+                })}
+              </div>
+              <p
+                style={{
+                  fontSize: "0.76rem",
+                  color: "var(--text-light)",
+                  textAlign: "center",
+                  marginBottom: "32px",
+                }}
+              >
+                * Horarios de atención: Lunes a Viernes. Sábados y Domingos cerrado.
+              </p>
+
+              {/* 3. Horario */}
+              <p className="turnero-step-label">3 · Horario</p>
+              {selectedDate ? (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
+                    gap: "8px",
+                  }}
+                >
+                  {AVAILABLE_SLOTS.map((slot) => {
+                    const isBooked = bookedSlotsForSelectedDate.includes(slot);
+                    const isSelected = selectedTime === slot;
+                    return (
+                      <button
+                        key={slot}
+                        disabled={isBooked}
+                        onClick={() => {
+                          setSelectedTime(slot);
+                          setBookingError(null);
+                        }}
+                        style={{
+                          minHeight: "44px",
+                          padding: "8px 6px",
+                          borderRadius: "var(--radius-full)",
+                          fontSize: "0.86rem",
+                          fontWeight: isSelected ? 700 : 500,
+                          textAlign: "center",
+                          backgroundColor: isSelected
+                            ? "var(--accent-sage)"
+                            : isBooked
+                            ? "transparent"
+                            : "#ffffff",
+                          color: isBooked ? "#b3a7a3" : "var(--text-dark)",
+                          border: isSelected
+                            ? "2px solid var(--accent-sage)"
+                            : "1px solid var(--border-medium)",
+                          textDecoration: isBooked ? "line-through" : "none",
+                          cursor: isBooked ? "not-allowed" : "pointer",
+                        }}
+                      >
+                        {slot} hs
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
+                  👈 Seleccioná un día hábil en el calendario para ver los horarios.
+                </p>
+              )}
+              <p style={{ fontSize: "0.76rem", color: "var(--text-light)", marginTop: "10px" }}>
+                Los horarios tachados ya están ocupados.
+              </p>
+            </div>
+
+            {/* Aside: resumen + formulario */}
+            <aside
+              className="glass-panel"
+              style={{
+                borderRadius: "var(--radius-lg)",
+                padding: "26px",
+                backgroundColor: "var(--primary-100)",
+              }}
+            >
+              <p
+                style={{
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                  color: "var(--primary-800)",
+                  marginBottom: "14px",
+                }}
+              >
+                Tu turno
+              </p>
+
+              <div
+                style={{
+                  backgroundColor: "var(--bg-page)",
+                  borderRadius: "var(--radius-md)",
+                  padding: "12px 14px",
+                  marginBottom: "10px",
+                }}
+              >
+                <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Consulta</p>
+                <p style={{ fontSize: "0.92rem", fontWeight: 600, color: "var(--text-dark)" }}>
+                  {selectedService ? selectedService.name : "Elegí un servicio"}
+                </p>
+              </div>
+              <div
+                style={{
+                  backgroundColor: "var(--bg-page)",
+                  borderRadius: "var(--radius-md)",
+                  padding: "12px 14px",
+                  marginBottom: "20px",
+                }}
+              >
+                <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Fecha y hora</p>
+                <p style={{ fontSize: "0.92rem", fontWeight: 600, color: "var(--text-dark)" }}>
+                  {selectedDate
+                    ? new Date(selectedDate + "T12:00:00").toLocaleDateString("es-AR", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                      })
+                    : "Elegí un día"}
+                  {selectedDate && (selectedTime ? ` · ${selectedTime} hs` : " · elegí horario")}
+                </p>
+              </div>
+
+              <form onSubmit={handleConfirmBooking} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <div>
+                  <label style={labelStyle}>Nombre y apellido *</label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Juan Pérez"
+                    value={formData.fullName}
+                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                    style={inputStyle(formErrors.fullName)}
+                  />
                   {formErrors.fullName && (
-                    <span
-                      style={{
-                        fontSize: "0.72rem",
-                        color: "#dc2626",
-                        marginTop: "4px",
-                        display: "block",
-                      }}
-                    >
-                      {formErrors.fullName}
-                    </span>
+                    <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.fullName}</span>
                   )}
                 </div>
 
-                {/* DNI / Pasaporte */}
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
-                      color: "var(--text-body)",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    DNI o Pasaporte *
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <FileText
-                      size={16}
-                      color="var(--text-light)"
-                      style={{
-                        position: "absolute",
-                        left: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Ej. 40.123.456"
-                      value={formData.idNumber}
-                      onChange={(e) =>
-                        setFormData({ ...formData, idNumber: e.target.value })
-                      }
-                      style={{
-                        width: "100%",
-                        padding: "11px 12px 11px 38px",
-                        borderRadius: "var(--radius-sm)",
-                        border: formErrors.idNumber
-                          ? "1.5px solid #dc2626"
-                          : "1.5px solid var(--border-medium)",
-                        fontSize: "0.9rem",
-                        backgroundColor: "#ffffff",
-                      }}
-                    />
-                  </div>
+                  <label style={labelStyle}>DNI o pasaporte *</label>
+                  <input
+                    type="text"
+                    placeholder="Ej. 40.123.456"
+                    value={formData.idNumber}
+                    onChange={(e) => setFormData({ ...formData, idNumber: e.target.value })}
+                    style={inputStyle(formErrors.idNumber)}
+                  />
                   {formErrors.idNumber && (
-                    <span
-                      style={{
-                        fontSize: "0.72rem",
-                        color: "#dc2626",
-                        marginTop: "4px",
-                        display: "block",
-                      }}
-                    >
-                      {formErrors.idNumber}
-                    </span>
+                    <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.idNumber}</span>
                   )}
                 </div>
 
-                {/* WhatsApp */}
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
-                      color: "var(--text-body)",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    Teléfono / WhatsApp *
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <Phone
-                      size={16}
-                      color="var(--text-light)"
-                      style={{
-                        position: "absolute",
-                        left: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                      }}
-                    />
-                    <input
-                      type="tel"
-                      placeholder="Ej. +54 9 291 1234567"
-                      value={formData.phone}
-                      onChange={(e) =>
-                        setFormData({ ...formData, phone: e.target.value })
-                      }
-                      style={{
-                        width: "100%",
-                        padding: "11px 12px 11px 38px",
-                        borderRadius: "var(--radius-sm)",
-                        border: formErrors.phone
-                          ? "1.5px solid #dc2626"
-                          : "1.5px solid var(--border-medium)",
-                        fontSize: "0.9rem",
-                        backgroundColor: "#ffffff",
-                      }}
-                    />
-                  </div>
+                  <label style={labelStyle}>Celular *</label>
+                  <input
+                    type="tel"
+                    placeholder="Ej. +54 9 291 1234567"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    style={inputStyle(formErrors.phone)}
+                  />
                   {formErrors.phone && (
-                    <span
-                      style={{
-                        fontSize: "0.72rem",
-                        color: "#dc2626",
-                        marginTop: "4px",
-                        display: "block",
-                      }}
-                    >
-                      {formErrors.phone}
-                    </span>
+                    <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.phone}</span>
                   )}
-                  <span
-                    style={{
-                      fontSize: "0.73rem",
-                      color: "var(--text-muted)",
-                      marginTop: "4px",
-                      display: "block",
-                    }}
-                  >
-                    📲 Virginia usará este WhatsApp para enviarte tu plan alimentario y seguimiento.
+                  <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", display: "block", marginTop: "4px" }}>
+                    📲 Virginia usará este WhatsApp para enviarte tu plan y seguimiento.
                   </span>
                 </div>
 
-                {/* Email */}
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
-                      color: "var(--text-body)",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    Correo Electrónico *
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <Mail
-                      size={16}
-                      color="var(--text-light)"
-                      style={{
-                        position: "absolute",
-                        left: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                      }}
-                    />
-                    <input
-                      type="email"
-                      placeholder="tunombre@ejemplo.com"
-                      value={formData.email}
-                      onChange={(e) =>
-                        setFormData({ ...formData, email: e.target.value })
-                      }
-                      style={{
-                        width: "100%",
-                        padding: "11px 12px 11px 38px",
-                        borderRadius: "var(--radius-sm)",
-                        border: formErrors.email
-                          ? "1.5px solid #dc2626"
-                          : "1.5px solid var(--border-medium)",
-                        fontSize: "0.9rem",
-                        backgroundColor: "#ffffff",
-                      }}
-                    />
-                  </div>
+                  <label style={labelStyle}>Correo electrónico *</label>
+                  <input
+                    type="email"
+                    placeholder="tunombre@ejemplo.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    style={inputStyle(formErrors.email)}
+                  />
                   {formErrors.email && (
-                    <span
-                      style={{
-                        fontSize: "0.72rem",
-                        color: "#dc2626",
-                        marginTop: "4px",
-                        display: "block",
-                      }}
-                    >
-                      {formErrors.email}
-                    </span>
+                    <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.email}</span>
                   )}
                 </div>
-              </div>
 
-              {/* Sport / Goal */}
-              <div style={{ marginBottom: "18px" }}>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    color: "var(--text-body)",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Deporte / Disciplina y Objetivo Principal
-                </label>
-                <select
-                  value={formData.sportOrGoal}
-                  onChange={(e) =>
-                    setFormData({ ...formData, sportOrGoal: e.target.value })
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "11px 14px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1.5px solid var(--border-medium)",
-                    fontSize: "0.9rem",
-                    backgroundColor: "#ffffff",
-                  }}
-                >
-                  <option value="Rendimiento deportivo general">
-                    Rendimiento Deportivo General
-                  </option>
-                  <option value="Running / Maratón / Trail">
-                    Running / Maratón / Trail
-                  </option>
-                  <option value="Gimnasio / Hipertrofia (Masa muscular)">
-                    Gimnasio / Hipertrofia (Masa muscular)
-                  </option>
-                  <option value="Crossfit / Funcional">
-                    Crossfit / Entrenamiento Funcional
-                  </option>
-                  <option value="Fútbol / Básquet / Rugby">
-                    Deportes de equipo (Fútbol, Básquet, Rugby, etc.)
-                  </option>
-                  <option value="Descenso de masa grasa">
-                    Descenso de masa grasa saludable
-                  </option>
-                  <option value="Reeducación alimentaria y salud">
-                    Reeducación alimentaria y hábitos de salud
-                  </option>
-                  <option value="Otro">Otro (especificar en notas)</option>
-                </select>
-              </div>
+                <div>
+                  <label style={labelStyle}>Deporte / objetivo principal</label>
+                  <select
+                    value={formData.sportOrGoal}
+                    onChange={(e) => setFormData({ ...formData, sportOrGoal: e.target.value })}
+                    style={inputStyle()}
+                  >
+                    <option value="Rendimiento deportivo general">Rendimiento Deportivo General</option>
+                    <option value="Running / Maratón / Trail">Running / Maratón / Trail</option>
+                    <option value="Gimnasio / Hipertrofia (Masa muscular)">
+                      Gimnasio / Hipertrofia (Masa muscular)
+                    </option>
+                    <option value="Crossfit / Funcional">Crossfit / Entrenamiento Funcional</option>
+                    <option value="Fútbol / Básquet / Rugby">
+                      Deportes de equipo (Fútbol, Básquet, Rugby, etc.)
+                    </option>
+                    <option value="Descenso de masa grasa">Descenso de masa grasa saludable</option>
+                    <option value="Reeducación alimentaria y salud">
+                      Reeducación alimentaria y hábitos de salud
+                    </option>
+                    <option value="Otro">Otro (especificar en notas)</option>
+                  </select>
+                </div>
 
-              {/* Extra Notes */}
-              <div style={{ marginBottom: "26px" }}>
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    color: "var(--text-body)",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Observaciones o dudas previas (opcional)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="¿Alguna alergia, suplemento actual o información que quieras anticipar?"
-                  value={formData.notes}
-                  onChange={(e) =>
-                    setFormData({ ...formData, notes: e.target.value })
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1.5px solid var(--border-medium)",
-                    fontSize: "0.9rem",
-                    backgroundColor: "#ffffff",
-                    resize: "vertical",
-                  }}
-                />
-              </div>
-
-              {bookingError && (
-                <p role="alert" style={{ color: "#dc2626", fontWeight: 600, marginBottom: "16px" }}>
-                  {bookingError}
-                </p>
-              )}
-
-              {/* Form Buttons */}
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: "14px",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="btn-secondary"
-                  style={{ padding: "12px 20px" }}
-                >
-                  Volver a Horarios
-                </button>
+                <div>
+                  <label style={labelStyle}>Observaciones (opcional)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="¿Alguna alergia o información que quieras anticipar?"
+                    value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    style={{ ...inputStyle(), resize: "vertical" }}
+                  />
+                </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="btn-primary"
                   style={{
-                    padding: "12px 28px",
-                    fontSize: "1rem",
+                    marginTop: "6px",
+                    width: "100%",
+                    padding: "13px 20px",
+                    fontSize: "0.95rem",
+                    justifyContent: "center",
                     opacity: isSubmitting ? 0.8 : 1,
                     cursor: isSubmitting ? "not-allowed" : "pointer",
                   }}
                 >
                   {isSubmitting ? (
-                    <>
-                      <span>Enviando confirmación...</span>
-                      <RotateCcw size={18} className="animate-spin" />
-                    </>
+                    <span>Enviando...</span>
                   ) : (
                     <>
-                      <span>Confirmar Reserva</span>
-                      <Check size={18} />
+                      <span>Confirmar turno</span>
+                      <ArrowRight size={16} />
                     </>
                   )}
                 </button>
-              </div>
-            </form>
+                <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", textAlign: "center" }}>
+                  Podés cancelar o reprogramar hasta 24 h antes desde Mi espacio.
+                </p>
+              </form>
+            </aside>
           </div>
-        )}
-
-        {/* STEP 4: CONFIRMATION & TICKET */}
-        {currentStep === 4 && createdAppointment && (
-          <div
-            className="animate-fade-in"
-            style={{ maxWidth: "600px", margin: "0 auto" }}
-          >
-            {/* Ticket Card */}
-            <div
-              className="glass-panel"
-              style={{
-                borderRadius: "var(--radius-xl)",
-                padding: "36px",
-                textAlign: "center",
-                position: "relative",
-                border: "2px solid var(--primary-300)",
-                boxShadow: "var(--shadow-lg)",
-                backgroundColor: "#ffffff",
-              }}
-            >
-              {/* Top Success Badge */}
+        ) : (
+          createdAppointment && (
+            <div className="animate-fade-in" style={{ maxWidth: "480px", margin: "0 auto" }}>
               <div
+                className="glass-panel"
                 style={{
-                  width: "68px",
-                  height: "68px",
-                  borderRadius: "50%",
-                  backgroundColor: "var(--primary-100)",
-                  color: "var(--primary-800)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  margin: "0 auto 16px auto",
-                  boxShadow: "0 0 20px rgba(240, 176, 197, 0.3)",
-                }}
-              >
-                <Check size={36} strokeWidth={3} />
-              </div>
-
-              <span className="badge-deporte" style={{ marginBottom: "10px" }}>
-                ✓ Turno Confirmado con Éxito
-              </span>
-
-              <h3
-                style={{
-                  fontSize: "1.8rem",
-                  fontWeight: 800,
-                  color: "var(--primary-950)",
-                  marginBottom: "6px",
-                }}
-              >
-                ¡Listo, {createdAppointment.patient.fullName}!
-              </h3>
-
-              <p
-                style={{
-                  fontSize: "0.92rem",
-                  color: "var(--text-muted)",
-                  marginBottom: "20px",
-                }}
-              >
-                Tu horario ya quedó confirmado en la agenda.
-              </p>
-
-              {/* Email Sent Notice Box */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  padding: "14px 18px",
-                  backgroundColor: "var(--primary-50)",
-                  border: "1.5px solid var(--primary-200)",
-                  borderRadius: "var(--radius-md)",
-                  marginBottom: "24px",
-                  textAlign: "left",
+                  borderRadius: "var(--radius-xl)",
+                  padding: "40px 36px",
+                  textAlign: "center",
                 }}
               >
                 <div
                   style={{
-                    width: "36px",
-                    height: "36px",
+                    width: "56px",
+                    height: "56px",
                     borderRadius: "50%",
-                    backgroundColor: "var(--primary-200)",
+                    backgroundColor: "var(--accent-gold-soft)",
+                    color: "var(--accent-gold)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    flexShrink: 0,
+                    margin: "0 auto 14px auto",
                   }}
                 >
-                  <Mail size={18} color="var(--primary-850)" />
+                  <Check size={26} strokeWidth={3} />
                 </div>
-                <div style={{ fontSize: "0.85rem", color: "var(--primary-950)", lineHeight: 1.45 }}>
-                  <strong>
-                    {emailNotice === "error"
-                      ? "No pudimos mandarte el comprobante por mail"
-                      : `Copia enviada a ${createdAppointment.patient.email}`}
-                  </strong>
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                    {emailNotice === "error"
-                      ? "Tu turno quedó guardado igual. Guardá esta pantalla."
-                      : emailNotice === "simulado"
-                      ? "Modo de prueba activo: comprobante y notificación generados."
-                      : "Comprobante con detalles e indicaciones previas enviado a tu bandeja."}
-                  </div>
-                </div>
-              </div>
 
-              {/* Ticket Details Box */}
-              <div
-                style={{
-                  backgroundColor: "var(--bg-subtle)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "20px",
-                  textAlign: "left",
-                  marginBottom: "26px",
-                  border: "1px dashed var(--primary-300)",
-                }}
-              >
-                <div
+                <h3
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    borderBottom: "1px solid rgba(0,0,0,0.06)",
-                    paddingBottom: "12px",
-                    marginBottom: "12px",
+                    fontFamily: "var(--font-script)",
+                    fontWeight: 400,
+                    fontSize: "3rem",
+                    lineHeight: 1,
+                    color: "var(--primary-700)",
+                    marginBottom: "16px",
                   }}
                 >
-                  <span
-                    style={{
-                      fontSize: "0.78rem",
-                      fontWeight: 700,
-                      color: "var(--text-light)",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Código de Turno:
-                  </span>
-                  <span
-                    style={{
-                      fontWeight: 800,
-                      color: "var(--primary-800)",
-                      fontSize: "0.95rem",
-                    }}
-                  >
-                    #{createdAppointment.id}
-                  </span>
-                </div>
+                  ¡Listo!
+                </h3>
 
-                <div
+                <p
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "12px",
-                    fontSize: "0.88rem",
+                    fontSize: "1rem",
+                    fontWeight: 600,
+                    color: "var(--primary-950)",
+                    lineHeight: 1.5,
+                    marginBottom: "6px",
                   }}
                 >
-                  <div>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.72rem",
-                        color: "var(--text-light)",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Servicio:
-                    </span>
-                    <strong style={{ color: "var(--text-dark)" }}>
-                      {createdAppointment.serviceName}
-                    </strong>
-                  </div>
+                  {createdAppointment.patient.fullName}, tu turno de{" "}
+                  <strong>{createdAppointment.serviceName}</strong> quedó
+                  confirmado para el{" "}
+                  {new Date(createdAppointment.date + "T12:00:00").toLocaleDateString(
+                    "es-AR",
+                    { weekday: "long", day: "numeric", month: "long" }
+                  )}{" "}
+                  a las {createdAppointment.time} hs.
+                </p>
 
-                  <div>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.72rem",
-                        color: "var(--text-light)",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Modalidad:
-                    </span>
-                    <strong
-                      style={{
-                        color:
-                          createdAppointment.modality === "presencial"
-                            ? "var(--primary-800)"
-                            : "#2563EB",
-                        textTransform: "capitalize",
-                      }}
-                    >
-                      {createdAppointment.modality === "presencial"
-                        ? "📍 Presencial (Bahía Blanca)"
-                        : "💻 Online (Videollamada)"}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.72rem",
-                        color: "var(--text-light)",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Fecha:
-                    </span>
-                    <strong style={{ color: "var(--text-dark)" }}>
-                      {createdAppointment.date}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.72rem",
-                        color: "var(--text-light)",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Horario:
-                    </span>
-                    <strong style={{ color: "var(--primary-700)" }}>
-                      {createdAppointment.time} hs
-                    </strong>
-                  </div>
-                </div>
-
-                {createdAppointment.modality === "presencial" && (
-                  <div
-                    style={{
-                      marginTop: "14px",
-                      paddingTop: "12px",
-                      borderTop: "1px solid rgba(0,0,0,0.06)",
-                      fontSize: "0.82rem",
-                      color: "var(--text-muted)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                    }}
-                  >
-                    <MapPin size={14} color="var(--primary-700)" />
-                    {NUTRITIONIST_INFO.address}
-                  </div>
-                )}
-              </div>
-
-              {/* WhatsApp Plan Delivery Info Box */}
-              <div
-                style={{
-                  backgroundColor: "#eef8fd",
-                  border: "1.5px solid #a9dcf4",
-                  borderRadius: "var(--radius-md)",
-                  padding: "16px 18px",
-                  marginBottom: "22px",
-                  textAlign: "left",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "12px",
-                }}
-              >
-                <div
+                <p
                   style={{
-                    width: "36px",
-                    height: "36px",
-                    borderRadius: "50%",
-                    backgroundColor: "#d6eefa",
-                    color: "#2a8fc4",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                    marginTop: "2px",
+                    fontSize: "0.9rem",
+                    color: "var(--text-muted)",
+                    marginBottom: "22px",
                   }}
                 >
-                  <Phone size={18} />
-                </div>
-                <div>
-                  <strong
-                    style={{
-                      display: "block",
-                      color: "#134a66",
-                      fontSize: "0.92rem",
-                      marginBottom: "3px",
-                    }}
-                  >
-                    Envío de tu Plan por WhatsApp
-                  </strong>
-                  <p
-                    style={{
-                      margin: 0,
-                      color: "#1f6688",
-                      fontSize: "0.82rem",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    Virginia se comunicará a tu número{" "}
-                    <strong>{createdAppointment.patient.phone}</strong> para
-                    enviarte tu plan alimentario personalizado y coordinar el
-                    seguimiento.
-                  </p>
-                </div>
-              </div>
+                  {createdAppointment.modality === "presencial"
+                    ? `📍 ${NUTRITIONIST_INFO.address}`
+                    : "💻 Modalidad online (videollamada)"}
+                </p>
 
-              {/* Main Actions: Calendar & ICS */}
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "10px",
-                  marginBottom: "20px",
-                }}
-              >
-                <a
-                  href={createGoogleCalendarUrl(createdAppointment)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary"
+                <p
                   style={{
-                    width: "100%",
-                    padding: "14px 20px",
-                    fontSize: "0.95rem",
-                    justifyContent: "center",
-                  }}
-                >
-                  <CalendarIcon size={18} />
-                  <span>Agregar a Google Calendar (Con Recordatorio)</span>
-                </a>
-
-                <button
-                  onClick={() => downloadIcsFile(createdAppointment)}
-                  className="btn-secondary"
-                  style={{
-                    width: "100%",
-                    padding: "10px 16px",
                     fontSize: "0.85rem",
-                    justifyContent: "center",
+                    color: "var(--text-muted)",
+                    lineHeight: 1.6,
+                    marginBottom: "30px",
                   }}
                 >
-                  <Download size={16} />
-                  <span>Descargar Comprobante (.ics)</span>
-                </button>
-              </div>
+                  {emailNotice === "error"
+                    ? "No pudimos mandarte el comprobante por mail, pero tu turno quedó guardado."
+                    : emailNotice === "simulado"
+                    ? `Modo de prueba: te mandaríamos la confirmación a ${createdAppointment.patient.email}.`
+                    : `Te mandamos la confirmación a ${createdAppointment.patient.email}.`}{" "}
+                  Virginia va a escribirte por WhatsApp a {createdAppointment.patient.phone} para
+                  enviarte tu plan y coordinar el seguimiento.
+                </p>
 
-              {/* Optional WhatsApp chat for queries */}
-              <div style={{ marginBottom: "20px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                    marginBottom: "18px",
+                  }}
+                >
+                  <a
+                    href={createGoogleCalendarUrl(createdAppointment)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary"
+                    style={{
+                      width: "100%",
+                      padding: "14px 20px",
+                      fontSize: "0.95rem",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <CalendarIcon size={18} />
+                    <span>Agregar a Google Calendar</span>
+                  </a>
+
+                  <button
+                    onClick={() => downloadIcsFile(createdAppointment)}
+                    className="btn-secondary"
+                    style={{
+                      width: "100%",
+                      padding: "10px 16px",
+                      fontSize: "0.85rem",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Download size={16} />
+                    <span>Descargar comprobante (.ics)</span>
+                  </button>
+                </div>
+
                 <a
                   href={buildWhatsAppLink(createdAppointment)}
                   target="_blank"
@@ -1750,40 +917,52 @@ export default function TurneroOnline() {
                     color: "var(--primary-700)",
                     fontWeight: 600,
                     textDecoration: "underline",
+                    marginBottom: "18px",
                   }}
                 >
                   <Send size={13} />
-                  <span>¿Tenés dudas previas? Chatear con Virginia por WhatsApp</span>
+                  <span>¿Tenés dudas previas? Chatear por WhatsApp</span>
                 </a>
-              </div>
 
-              {/* Reset button */}
-              <button
-                onClick={handleResetBooking}
-                style={{
-                  fontSize: "0.85rem",
-                  color: "var(--text-light)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  fontWeight: 600,
-                }}
-              >
-                <RotateCcw size={14} />
-                Agendar otro turno
-              </button>
+                <button
+                  onClick={handleResetBooking}
+                  style={{
+                    display: "flex",
+                    margin: "0 auto",
+                    fontSize: "0.85rem",
+                    color: "var(--text-light)",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontWeight: 600,
+                  }}
+                >
+                  <RotateCcw size={14} />
+                  Agendar otro turno
+                </button>
+              </div>
             </div>
-          </div>
+          )
         )}
       </div>
 
       <style jsx>{`
+        .turnero-grid {
+          display: grid;
+          grid-template-columns: 1.3fr 1fr;
+          gap: 28px;
+          align-items: flex-start;
+        }
+        .turnero-step-label {
+          margin: 0 0 12px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--text-light);
+        }
         @media (max-width: 820px) {
-          .calendar-grid {
-            grid-template-columns: 1fr !important;
-          }
-          .form-grid {
-            grid-template-columns: 1fr !important;
+          .turnero-grid {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>
