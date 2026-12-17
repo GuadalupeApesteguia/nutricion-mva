@@ -1,0 +1,36 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2b2523;
+  text-decoration: none;
+}
+
+.script {
+  font-family: var(--font-script);
+  font-size: 46px;
+  line-height: 1;
+  color: #c98884;
+}
+
+.mark {
+  flex: none;
+}
+
+.word {
+  margin-left: 8px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+}
+
+.small .script {
+  font-size: 40px;
+}
+
+@media (max-width: 420px) {
+  .word {
+    display: none;
+  }
+}

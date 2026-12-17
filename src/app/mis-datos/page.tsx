@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import GoogleLoginButton from "./GoogleLoginButton";
 import AnthropometryPanel from "./AnthropometryPanel";
 import { toDetail, toHistory, type MeasurementRow } from "@/lib/antropometria";
+import { sortAppointments, toAppointment, todayInArgentina, type AppointmentRow } from "@/lib/turnos";
+import type { Appointment } from "@/types/booking";
 import s from "./mis-datos.module.css";
+
+const formatDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
 export const metadata: Metadata = {
   title: "Mis datos | Nutrición MVA",
@@ -24,6 +34,9 @@ export default async function MisDatosPage({
   // Mediciones del paciente: null = la base todavía no está creada
   let rows: MeasurementRow[] | null = null;
   let isAdmin = false;
+  // Próximos turnos del paciente: null = no se pudieron consultar
+  let turnos: Appointment[] | null = null;
+  const today = todayInArgentina();
   if (isSupabaseConfigured) {
     try {
       const supabase = await createClient();
@@ -34,18 +47,29 @@ export default async function MisDatosPage({
         const email = user.email.toLowerCase();
         // Las reglas de la base (RLS) ya limitan lo que se puede leer;
         // además filtramos por el mail para que un admin vea solo lo suyo acá.
-        const [meas, adm] = await Promise.all([
+        const [meas, adm, apps] = await Promise.all([
           supabase
             .from("measurements")
             .select("*, patients!inner(email)")
             .eq("patients.email", email)
             .order("measured_on", { ascending: true }),
           supabase.from("admins").select("email").eq("email", email).maybeSingle(),
+          supabase
+            .from("appointments")
+            .select("*")
+            .eq("email", email)
+            .gte("appointment_date", today)
+            .in("status", ["confirmado", "pendiente"]),
         ]);
         if (meas.error) {
           console.error("[mis-datos] measurements:", meas.error.message);
         } else {
           rows = meas.data as MeasurementRow[];
+        }
+        if (apps.error) {
+          console.error("[mis-datos] appointments:", apps.error.message);
+        } else {
+          turnos = sortAppointments((apps.data as AppointmentRow[]).map(toAppointment), today);
         }
         isAdmin = !adm.error && !!adm.data;
       }
@@ -72,9 +96,7 @@ export default async function MisDatosPage({
     <main className={s.page}>
       <header className={s.header}>
         <div className={s.wrap}>
-          <Link href="/" className={s.logo}>
-            mva<span>.</span>
-          </Link>
+          <Logo />
           <Link href="/" className={s.back}>
             ← Volver al inicio
           </Link>
@@ -146,9 +168,14 @@ export default async function MisDatosPage({
             </div>
 
             {isAdmin && (
-              <Link href="/admin/mediciones" className={s.adminLink}>
-                Cargar mediciones de pacientes →
-              </Link>
+              <div className={s.adminLinks}>
+                <Link href="/admin" className={s.adminLink}>
+                  Ver todos los turnos →
+                </Link>
+                <Link href="/admin/mediciones" className={s.adminLink}>
+                  Cargar mediciones de pacientes →
+                </Link>
+              </div>
             )}
 
             {/* Antropometría: datos reales, o ejemplo si la base aún no existe */}
@@ -178,7 +205,25 @@ export default async function MisDatosPage({
                 <span className={s.cardEyebrow}>04 · Turnos</span>
                 <h2 className={s.cardTitle}>Mis turnos</h2>
                 <div className={s.empty}>
-                  <p className={s.muted}>No tenés turnos próximos.</p>
+                  {turnos === null ? (
+                    <p className={s.muted}>No pudimos cargar tus turnos. Probá de nuevo en un rato.</p>
+                  ) : turnos.length === 0 ? (
+                    <p className={s.muted}>No tenés turnos próximos.</p>
+                  ) : (
+                    <ul className={s.turnos}>
+                      {turnos.map((t) => (
+                        <li key={t.id}>
+                          <strong>
+                            {formatDate(t.date)}, {t.time} hs
+                          </strong>
+                          <span className={s.muted}>
+                            {t.serviceName} ({t.modality === "online" ? "por videollamada" : "presencial"})
+                            {t.status === "pendiente" && ", a confirmar"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Link href="/#turnero" className={s.btn}>
                     Reservar turno →
                   </Link>

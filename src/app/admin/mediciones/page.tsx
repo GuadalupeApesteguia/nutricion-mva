@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Logo from "@/components/Logo";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import MedicionesAdmin, { type PatientOption, type RecentMeasurement } from "./MedicionesAdmin";
@@ -11,6 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default async function MedicionesPage() {
+  // Siempre se arma en el momento (depende de quién inició sesión),
+  // aunque al compilar falten las variables de Supabase.
+  await connection();
+
   if (!isSupabaseConfigured) {
     return <Shell><p className={s.muted}>Falta configurar Supabase en .env.local.</p></Shell>;
   }
@@ -92,9 +98,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className={s.page}>
       <header className={s.header}>
-        <Link href="/" className={s.logo}>
-          mva<span>.</span>
-        </Link>
+        <Logo />
         <nav className={s.headerLinks}>
           <Link href="/admin">Turnos</Link>
           <Link href="/mis-datos">Mis datos</Link>

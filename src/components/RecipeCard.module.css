@@ -1,0 +1,285 @@
+.stack {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  padding: 18px 10px 10px;
+  box-sizing: border-box;
+}
+
+.back {
+  position: absolute;
+  border-radius: 30px;
+}
+
+.backGreen {
+  left: 34px;
+  right: 2px;
+  top: 4px;
+  bottom: 84px;
+  background: #eaf5e5;
+  transform: rotate(5deg);
+}
+
+.backPink {
+  left: 4px;
+  right: 34px;
+  top: 14px;
+  bottom: 74px;
+  background: #f8e9e8;
+  transform: rotate(-4deg);
+}
+
+.card {
+  position: relative;
+  background: #fffdfb;
+  border: 1px solid #f0dedc;
+  border-radius: 30px;
+  padding: 28px;
+  box-shadow: 0 30px 60px rgba(156, 90, 86, 0.16);
+  animation: cardIn 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.card p {
+  margin: 0;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.kicker {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  color: #6e7f45;
+}
+
+.portion {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #6b605c;
+}
+
+.name {
+  margin-bottom: 16px !important;
+  font-family: var(--font-script);
+  font-size: 50px;
+  line-height: 1.05;
+  color: #b06f6b;
+}
+
+.kcalRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.kcal {
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #2b2523;
+}
+
+.unit {
+  font-size: 16px;
+  color: #6b605c;
+}
+
+.track {
+  height: 8px;
+  border-radius: 999px;
+  background: #f3ece9;
+  margin: 14px 0 6px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #dda9a7;
+}
+
+.total {
+  margin-bottom: 18px !important;
+  text-align: right;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #6b605c;
+}
+
+.macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.macro {
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.macroLabel {
+  font-size: 13px;
+  color: #4a423f;
+}
+
+.macroVal {
+  margin: 2px 0 8px !important;
+  font-size: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #2b2523;
+}
+
+.macroVal span {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.macroTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+}
+
+.macroTrack div {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 168px;
+  border-top: 1px solid #f0dedc;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f6ecea;
+  font-size: 16px;
+  color: #2b2523;
+  animation: rowIn 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.qty {
+  color: #6b605c;
+  font-weight: 300;
+}
+
+.chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eaf5e5;
+  color: #3f6634;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding: 0 6px;
+}
+
+.foot p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: #6b605c;
+}
+
+.dots {
+  display: flex;
+  gap: 2px;
+}
+
+.dots button {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.dot,
+.dotOn {
+  height: 10px;
+  border-radius: 999px;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.dot {
+  width: 10px;
+  background: #ead7d5;
+}
+
+.dotOn {
+  width: 28px;
+  background: #c98884;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .row {
+    animation: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: 22px;
+  }
+  .name {
+    font-size: 42px;
+  }
+  .kcal {
+    font-size: 54px;
+  }
+}

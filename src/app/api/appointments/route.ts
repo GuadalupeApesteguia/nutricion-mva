@@ -1,29 +1,113 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { Appointment } from "@/types/booking";
+import type { Appointment, Modality, PatientData } from "@/types/booking";
+import { AVAILABLE_SLOTS, SERVICES } from "@/data/services";
+import { createAnonClient } from "@/lib/supabase/anon";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { SLOT_TAKEN, newAppointmentId, toInsert, todayInArgentina } from "@/lib/turnos";
 import {
   generatePatientConfirmationEmail,
   generateNutritionistAlertEmail,
   generateReminderEmail,
 } from "@/utils/email-templates";
 
+const NOT_SAVED =
+  "No pudimos guardar tu turno. Probá de nuevo en unos minutos o escribinos por WhatsApp.";
+
+/** Horarios ocupados desde hoy, sin ningún dato de los pacientes. */
+export async function GET() {
+  if (!isSupabaseConfigured) return NextResponse.json({ busy: [] });
+
+  const { data, error } = await createAnonClient()
+    .from("appointments")
+    .select("appointment_date, appointment_time")
+    .gte("appointment_date", todayInArgentina());
+
+  if (error) {
+    console.error("[turnos] horarios ocupados:", error.message);
+    return NextResponse.json({ error: "No disponible" }, { status: 503 });
+  }
+  return NextResponse.json({
+    busy: data.map((r) => ({ date: r.appointment_date, time: r.appointment_time.slice(0, 5) })),
+  });
+}
+
+/** Arma el turno con los datos del formulario, o null si algo no es válido. */
+function parseBooking(body: {
+  serviceId?: string;
+  modality?: Modality;
+  date?: string;
+  time?: string;
+  patient?: Partial<PatientData>;
+}): Appointment | null {
+  const service = SERVICES.find((s) => s.id === body?.serviceId);
+  const { modality, date, time, patient } = body ?? {};
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+  if (
+    !service ||
+    !modality ||
+    !service.modalities.includes(modality) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(text(date)) ||
+    !AVAILABLE_SLOTS.includes(text(time)) ||
+    !text(patient?.fullName) ||
+    !text(patient?.phone) ||
+    !text(patient?.email).includes("@")
+  ) {
+    return null;
+  }
+
+  return {
+    id: newAppointmentId(),
+    createdAt: new Date().toISOString(),
+    serviceId: service.id,
+    serviceName: service.name,
+    modality,
+    date: text(date),
+    time: text(time),
+    status: "confirmado",
+    patient: {
+      fullName: text(patient?.fullName),
+      phone: text(patient?.phone),
+      email: text(patient?.email),
+      idNumber: text(patient?.idNumber),
+      sportOrGoal: text(patient?.sportOrGoal),
+      notes: text(patient?.notes),
+    },
+  };
+}
+
 export async function POST(request: Request) {
+  const appointment = parseBooking(await request.json().catch(() => null));
+  if (!appointment) {
+    return NextResponse.json(
+      { error: "Faltan datos del turno o hay alguno incorrecto." },
+      { status: 400 }
+    );
+  }
+  if (!isSupabaseConfigured) {
+    return NextResponse.json({ error: NOT_SAVED }, { status: 503 });
+  }
+
+  // Primero se guarda el turno; los correos salen solo si quedó guardado.
+  const { error } = await createAnonClient().from("appointments").insert(toInsert(appointment));
+  if (error?.code === SLOT_TAKEN) {
+    return NextResponse.json(
+      { error: "Ese horario se acaba de ocupar. Elegí otro, por favor." },
+      { status: 409 }
+    );
+  }
+  if (error) {
+    console.error("[turnos] guardar:", error.message);
+    return NextResponse.json({ error: NOT_SAVED }, { status: 503 });
+  }
+
+  return NextResponse.json({ appointment, email: await sendEmails(appointment) });
+}
+
+/** Avisa por correo. Si falla, el turno ya está guardado igual. */
+async function sendEmails(appointment: Appointment): Promise<"enviado" | "simulado" | "error"> {
   try {
-    const appointment: Appointment = await request.json();
-
-    if (
-      !appointment ||
-      !appointment.patient?.email ||
-      !appointment.patient?.fullName ||
-      !appointment.date ||
-      !appointment.time
-    ) {
-      return NextResponse.json(
-        { error: "Faltan datos obligatorios del turno o del paciente." },
-        { status: 400 }
-      );
-    }
-
     const apiKey = process.env.RESEND_API_KEY;
     const fromEmail =
       process.env.RESEND_FROM_EMAIL || "Nutrición MVA <onboarding@resend.dev>";
@@ -44,12 +128,7 @@ export async function POST(request: Request) {
         patient: appointment.patient,
       });
 
-      return NextResponse.json({
-        success: true,
-        simulated: true,
-        message:
-          "Notificaciones registradas en modo simulación (sin RESEND_API_KEY).",
-      });
+      return "simulado";
     }
 
     const resend = new Resend(apiKey);
@@ -80,7 +159,7 @@ export async function POST(request: Request) {
     await new Promise((r) => setTimeout(r, 300));
 
     // 2. Send notification to Nutritionist (Virginia)
-    const nutritionistResult = await resend.emails.send({
+    await resend.emails.send({
       from: fromEmail,
       to: [nutritionistEmail],
       subject: `🔔 Nuevo Turno Confirmado: ${appointment.patient.fullName} (${appointment.date} ${appointment.time} hs)`,
@@ -114,22 +193,9 @@ export async function POST(request: Request) {
       console.warn("No se pudo programar el recordatorio automático:", schedErr);
     }
 
-    return NextResponse.json({
-      success: true,
-      simulated: false,
-      patientEmailError: patientResult.error ? patientResult.error.message : null,
-      nutritionistEmailError: nutritionistResult.error ? nutritionistResult.error.message : null,
-      message: "Correos procesados exitosamente.",
-    });
+    return patientResult.error ? "error" : "enviado";
   } catch (error: unknown) {
     console.error("Error al procesar el envío de correos:", error);
-    return NextResponse.json(
-      {
-        error:
-          (error instanceof Error && error.message) ||
-          "Ocurrió un error inesperado al enviar los correos.",
-      },
-      { status: 500 }
-    );
+    return "error";
   }
 }

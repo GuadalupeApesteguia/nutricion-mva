@@ -1,0 +1,397 @@
+/* Turnero: estilo mva (rosa, verde salvia, Jost) */
+.turnero {
+  --bg: #fffdfb;
+  --card: #ffffff;
+  --line: #f0dedc;
+  --ink: #2b2523;
+  --muted: #6b605c;
+  --g: #dda9a7;
+  --g-text: #b06f6b;
+  --g-h: #d49a97;
+  --gs: #f8e9e8;
+  --serif: var(--font-sans);
+  --sans: var(--font-sans);
+  --gut: 32px;
+  font-family: var(--sans);
+  color: var(--ink);
+}
+
+.turnero :global(.main-container) {
+  max-width: 1220px;
+  padding: 0 var(--gut);
+}
+
+.turnero :global(.main-container) > div:first-child {
+  text-align: left !important;
+    padding-top: clamp(56px, 8vw, 110px);
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  margin-bottom: 18px !important;
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child span {
+  font-family: var(--font-sans);
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.3em !important;
+  color: #9c5a56 !important;
+}
+
+.turnero :global(.main-container) > div:first-child > div:first-child svg {
+  display: none;
+}
+
+.turnero :global(.main-container) > div:first-child p {
+  margin: 14px 0 0 !important;
+  color: #6b605c !important;
+}
+
+.turnero h2,
+.turnero h3 {
+  font-family: var(--serif) !important;
+  font-weight: 300 !important;
+  letter-spacing: -0.01em;
+  color: var(--ink) !important;
+}
+
+.turnero h2 {
+  font-size: clamp(32px, 4.5vw, 56px) !important;
+  line-height: 1.08;
+}
+
+.turnero strong,
+.turnero label {
+  font-family: var(--sans);
+}
+
+.turnero :global(.glass-panel) {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 1px 2px rgba(43, 37, 35, 0.04), 0 10px 30px -12px rgba(43, 37, 35, 0.12) !important;
+  backdrop-filter: none;
+}
+
+.turnero input,
+.turnero select,
+.turnero textarea {
+  border-radius: 12px !important;
+  border-color: var(--line) !important;
+}
+
+.turnero input:focus,
+.turnero select:focus,
+.turnero textarea:focus {
+  border-color: var(--g-h) !important;
+}
+
+.turnero :global(.btn-primary),
+.turnero :global(.btn-secondary) {
+  font-family: var(--sans);
+  font-size: 14.5px !important;
+}
+
+.turnero :global(.service-card) {
+  background:
+    radial-gradient(120% 60% at 100% 0%, var(--tint, #f8e9e8) 0%, transparent 55%),
+    var(--card) !important;
+}
+
+.turnero :global(.service-card)[data-modality="online"] {
+  --tint: #eaf5e5;
+  --band: #b5dda8;
+}
+
+.turnero :global(.service-card)[data-modality="presencial"] {
+  --tint: #f8e9e8;
+  --band: #dda9a7;
+}
+
+.turnero :global(.service-card)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--band);
+}
+
+.turnero :global(.service-card):hover {
+  translate: 0 -4px;
+  box-shadow: 0 2px 6px rgba(43, 37, 35, 0.04), 0 30px 60px -28px rgba(43, 37, 35, 0.28) !important;
+}
+
+.turnero :global(.service-card) > div > p:last-child {
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+@supports (animation-timeline: view()) {
+  .section > *:not([data-title-block]),
+  .sedeCard,
+  .turnero :global(.glass-panel) {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+
+  .sedeCard:nth-child(2) { animation-range: entry 8% entry 63%; }
+  .sedeCard:nth-child(3) { animation-range: entry 16% entry 71%; }
+  .sedeCard:nth-child(4) { animation-range: entry 24% entry 79%; }
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(40px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word,
+  .actions,
+  .h1 em.word,
+  .blobPink,
+  .blobBlue,
+  .section > *:not([data-title-block]),
+  .sedeCard,
+  .turnero :global(.glass-panel) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .h1 em.word {
+    background-size: 100% 100%;
+  }
+}
+
+.turnero :global(.service-card) {
+  transition: translate 0.25s, box-shadow 0.25s !important;
+}
+
+.turnero :global(.service-card-arrow) {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #dda9a7;
+  color: var(--ink);
+  transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s;
+}
+
+.turnero :global(.service-card):hover :global(.service-card-arrow) {
+  transform: translateX(4px);
+  background: #d49a97;
+}
+
+.turnero :global(.service-card):active {
+  scale: 0.98;
+}
+
+.turnero :global(.service-card):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.turnero :global(.stepper) {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto 40px;
+  padding: 22px 12px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(43, 37, 35, 0.04), 0 18px 40px -24px rgba(43, 37, 35, 0.25);
+}
+
+.turnero :global(.stepper-track) {
+  position: absolute;
+  top: 40px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 3px;
+  border-radius: 3px;
+  background: #f0dedc;
+  overflow: hidden;
+}
+
+.turnero :global(.stepper-fill) {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #dda9a7, #d49a97 50%, #b5dda8);
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 650ms var(--ease-in-out);
+}
+
+.turnero :global(.stepper-list) {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.turnero :global(.stepper-btn) {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: default;
+}
+
+.turnero :global(.stepper-btn:not(:disabled)) {
+  cursor: pointer;
+}
+
+.turnero :global(.stepper-btn:focus-visible) :global(.stepper-dot) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.turnero :global(.stepper-dot) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  background: #fff;
+  color: #8a7d79;
+  border: 1.5px solid #f0dedc;
+  transition: background 300ms ease, color 300ms ease, border-color 300ms ease, transform 200ms var(--ease-out);
+}
+
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-dot) {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+  animation: stepPop 420ms var(--ease-out) both;
+}
+
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-dot)::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #dda9a7;
+  animation: stepHalo 2.4s ease-out 0.4s infinite;
+}
+
+.turnero :global(.stepper-item[data-state="done"]) :global(.stepper-dot) {
+  background: #dda9a7;
+  color: var(--ink);
+  border-color: #dda9a7;
+  animation: stepPop 380ms var(--ease-out) both;
+}
+
+.turnero :global(.stepper-btn:not(:disabled):hover) :global(.stepper-dot) {
+  transform: scale(1.08);
+}
+
+.turnero :global(.stepper-check) path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: stepCheck 380ms 120ms var(--ease-out) forwards;
+}
+
+.turnero :global(.stepper-label) {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #8a7d79;
+  transition: color 300ms ease;
+  text-align: center;
+}
+
+.turnero :global(.stepper-item[data-state="current"]) :global(.stepper-label) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.turnero :global(.stepper-item[data-state="done"]) :global(.stepper-label) {
+  color: #b06f6b;
+}
+
+@media (max-width: 520px) {
+  .turnero :global(.stepper-label) {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnero :global(.stepper-dot),
+  .turnero :global(.stepper-dot)::after,
+  .turnero :global(.stepper-check) path {
+    animation: none !important;
+  }
+
+  .turnero :global(.stepper-check) path {
+    stroke-dashoffset: 0;
+  }
+
+  .turnero :global(.stepper-fill) {
+    transition: none;
+  }
+}
+
+.turnero :global(.stepper-ring) {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.turnero :global(.stepper-ring) circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.turnero :global(.stepper-ring-bg) {
+  stroke: #f3ece9;
+}
+
+.turnero :global(.stepper-ring-fg) {
+  stroke: #d49a97;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 500ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.turnero :global(.stepper-item[data-loading="true"]) :global(.stepper-dot)::after {
+  animation: none;
+  opacity: 0;
+}
+
+.turnero :global(.stepper-fill) {
+  transition: transform 550ms cubic-bezier(0.23, 1, 0.32, 1);
+}

@@ -1,14 +1,14 @@
 .page {
-  --ink: #1e1a24;
-  --ink2: #3a3442;
-  --muted: #6b6475;
-  --line: #dcecf5;
-  --pink: #f6c6d6;
-  --pink-h: #f0b0c5;
-  --serif: "Fraunces", Georgia, serif;
-  --mono: Consolas, "Inconsolata", ui-monospace, monospace;
+  --ink: #2b2523;
+  --ink2: #3a3330;
+  --muted: #6b605c;
+  --line: #f0dedc;
+  --pink: #dda9a7;
+  --pink-h: #d49a97;
+  --serif: var(--font-sans);
+  --mono: var(--font-sans);
   min-height: 100vh;
-  background: #fbf8fa;
+  background: #fffdfb;
   color: var(--ink);
   font-family: var(--mono);
   padding-bottom: 80px;
@@ -31,7 +31,7 @@
 }
 
 .logo span {
-  color: #d4809f;
+  color: #c98884;
 }
 
 .headerLinks {
@@ -56,22 +56,26 @@
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #4a9cc9;
+  color: #6e7f45;
   margin-bottom: 10px;
 }
 
 .title {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 300;
   font-size: clamp(30px, 4.5vw, 44px);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
   line-height: 1.1;
   margin-bottom: 10px;
 }
 
 .title em {
-  font-style: italic;
-  color: #d4809f;
+  font-family: var(--font-script);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 1.5em;
+  line-height: 0.8;
+  color: #c98884;
 }
 
 .subtitle {
@@ -142,7 +146,7 @@
 .group textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d9d4dc;
+  border: 1px solid #e6c9c7;
   border-radius: 10px;
   background: #fff;
   font: inherit;
@@ -195,7 +199,7 @@
 
 .ok {
   font-size: 13.5px;
-  color: #1f6688;
+  color: #4f7a42;
 }
 
 .err {
@@ -223,7 +227,7 @@
 .table th,
 .table td {
   padding: 11px 14px;
-  border-bottom: 1px solid #eef0f2;
+  border-bottom: 1px solid #f3ece9;
   text-align: left;
   white-space: nowrap;
 }
@@ -279,7 +283,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 14px 18px;
-  border-bottom: 1px solid #eef0f2;
+  border-bottom: 1px solid #f3ece9;
 }
 
 .patientRow:last-child {
@@ -326,7 +330,7 @@
 }
 
 .ghost:hover {
-  background: #f4fafd;
+  background: #fbf3f2;
 }
 
 @media (max-width: 720px) {

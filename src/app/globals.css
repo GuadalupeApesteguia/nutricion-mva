@@ -1,50 +1,55 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Instrument+Sans:wght@400;500;600&family=Inconsolata:wght@400;500;600;700&display=swap');
 
 :root {
-  /* Brand Green Shades (@nutricion.mva aesthetic) */
-  --primary-950: #4a2836;
-  --primary-900: #6e3c4f;
-  --primary-850: #874a61;
-  --primary-800: #9c5670;
-  --primary-700: #c06f8c;
-  --primary-600: #d987a3;
-  --primary-500: #e89ab4;
-  --primary-400: #f0b0c5;
-  --primary-300: #f6c6d6;
-  --primary-200: #fadde7;
-  --primary-100: #fdeef3;
-  --primary-50:  #fff7fa;
+  /* Rosa de la marca (diseño mva) */
+  --primary-950: #2b2523;
+  --primary-900: #6e3f3c;
+  --primary-850: #874f4b;
+  --primary-800: #9c5a56;
+  --primary-700: #b06f6b;
+  --primary-600: #c98884;
+  --primary-500: #d49a97;
+  --primary-400: #dda9a7;
+  --primary-300: #e8c4c2;
+  --primary-200: #f0dedc;
+  --primary-100: #f8e9e8;
+  --primary-50:  #fdf6f5;
 
-  /* Neutrals & Warm Alabaster */
-  --bg-page: #fbf8fa;
+  /* Fondos */
+  --bg-page: #fffdfb;
   --bg-card: #ffffff;
-  --bg-card-trans: rgba(255, 255, 255, 0.88);
-  --bg-subtle: #eef8fd;
-  --bg-muted: #e3f1f9;
-  --bg-warm: #fdf6f9;
-  
-  /* Text */
-  --text-dark: #1e1a24;
-  --text-body: #3a3442;
-  --text-muted: #6b6475;
-  --text-light: #9a93a3;
+  --bg-card-trans: rgba(255, 253, 251, 0.9);
+  --bg-subtle: #f8e9e8;
+  --bg-muted: #f3ece1;
+  --bg-warm: #fdf6f5;
 
-  /* Accents */
-  --accent-gold: #4a9cc9;
-  --accent-gold-soft: #e6f5fc;
-  --accent-terracotta: #d96b52;
-  --accent-blue: #3b82f6;
+  /* Texto */
+  --text-dark: #2b2523;
+  --text-body: #3a3330;
+  --text-muted: #6b605c;
+  --text-light: #8a7d79;
+
+  /* Acentos: verde salvia y arena */
+  --accent-gold: #4f7a42;
+  --accent-gold-soft: #eaf5e5;
+  --accent-sage: #b5dda8;
+  --accent-sand: #a88b5e;
+  --accent-terracotta: #c4654f;
+  --accent-blue: #4f7a42;
+
+  /* Letras */
+  --font-sans: var(--font-jost), system-ui, sans-serif;
+  --font-script: var(--font-sacramento), cursive;
 
   /* Borders & Shadows */
-  --border-light: rgba(240, 176, 197, 0.08);
-  --border-medium: rgba(240, 176, 197, 0.16);
-  --border-active: #f0b0c5;
+  --border-light: rgba(221, 169, 167, 0.14);
+  --border-medium: rgba(221, 169, 167, 0.3);
+  --border-active: #dda9a7;
 
-  --shadow-xs: 0 1px 3px rgba(30, 26, 36, 0.04);
-  --shadow-sm: 0 3px 10px rgba(30, 26, 36, 0.06);
-  --shadow-md: 0 8px 24px rgba(30, 26, 36, 0.08);
-  --shadow-lg: 0 16px 36px rgba(30, 26, 36, 0.12);
-  --shadow-glow: 0 0 25px rgba(240, 176, 197, 0.25);
+  --shadow-xs: 0 1px 3px rgba(43, 37, 35, 0.04);
+  --shadow-sm: 0 3px 10px rgba(43, 37, 35, 0.06);
+  --shadow-md: 0 8px 24px rgba(43, 37, 35, 0.08);
+  --shadow-lg: 0 16px 36px rgba(43, 37, 35, 0.12);
+  --shadow-glow: 0 0 25px rgba(221, 169, 167, 0.3);
 
   /* Radii */
   --radius-xs: 6px;
@@ -72,9 +77,10 @@ html {
 }
 
 body {
-  background: linear-gradient(180deg, var(--bg-page) 0%, #f4fafd 100%);
+  background: var(--bg-page);
   color: var(--text-body);
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-weight: 400;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -85,11 +91,11 @@ body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-sans);
   color: var(--text-dark);
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -172,7 +178,7 @@ input, select, textarea {
 }
 
 .glass-nav {
-  background: rgba(250, 249, 246, 0.92);
+  background: rgba(255, 253, 251, 0.92);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-light);
@@ -249,7 +255,7 @@ input, select, textarea {
 }
 
 .btn-secondary:hover {
-  background: #f4fafd;
+  background: var(--bg-subtle);
   border-color: #b9e0f4;
 }
 

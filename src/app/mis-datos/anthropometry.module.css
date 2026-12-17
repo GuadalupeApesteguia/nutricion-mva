@@ -1,12 +1,12 @@
 .panel {
-  --ink: #1e1a24;
-  --ink2: #3a3442;
-  --muted: #6b6475;
-  --line: #dcecf5;
-  --pink: #f6c6d6;
-  --pink-h: #f0b0c5;
-  --pink-text: #c06f8c;
-  --serif: "Fraunces", Georgia, serif;
+  --ink: #2b2523;
+  --ink2: #3a3330;
+  --muted: #6b605c;
+  --line: #f0dedc;
+  --pink: #dda9a7;
+  --pink-h: #d49a97;
+  --pink-text: #b06f6b;
+  --serif: var(--font-sans);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   display: flex;
   flex-direction: column;
@@ -18,8 +18,8 @@
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #eef8fd;
-  color: #1f6688;
+  background: #eaf5e5;
+  color: #4f7a42;
   font-size: 12px;
 }
 
@@ -29,7 +29,7 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 20px;
-  box-shadow: 0 1px 2px rgba(30, 26, 36, 0.04), 0 10px 30px -12px rgba(30, 26, 36, 0.12);
+  box-shadow: 0 1px 2px rgba(43, 37, 35, 0.04), 0 10px 30px -12px rgba(43, 37, 35, 0.12);
   animation: rise 0.6s var(--ease-out) both;
 }
 
@@ -50,7 +50,7 @@
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #4a9cc9;
+  color: #6e7f45;
   margin-bottom: 8px;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .tile:hover {
-  background: #fdf6f9;
+  background: #fdf6f5;
 }
 
 .tile:active {
@@ -104,7 +104,7 @@
 
 .tileOn {
   border-color: var(--pink-h);
-  background: #fff7fa;
+  background: #fdf6f5;
   box-shadow: inset 0 3px 0 var(--pink);
 }
 
@@ -122,7 +122,7 @@
 
 .tileValue small {
   margin-left: 4px;
-  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--muted);
 }
@@ -158,7 +158,7 @@
 }
 
 .tab:hover {
-  background: #f4fafd;
+  background: #fbf3f2;
 }
 
 .tabOn {
@@ -185,12 +185,12 @@
 }
 
 .grid {
-  stroke: #eef0f2;
+  stroke: #f3ece9;
   stroke-width: 1;
 }
 
 .axisLabel {
-  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 11px;
   fill: var(--muted);
 }
@@ -229,13 +229,13 @@
 }
 
 .crosshair {
-  stroke: #cfc6d3;
+  stroke: #e0cfcc;
   stroke-width: 1;
   stroke-dasharray: 3 3;
 }
 
 .directLabel {
-  font-family: Consolas, "Inconsolata", ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 700;
   fill: var(--ink);
@@ -251,7 +251,7 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 10px 24px -12px rgba(30, 26, 36, 0.35);
+  box-shadow: 0 10px 24px -12px rgba(43, 37, 35, 0.35);
   font-size: 13px;
   color: var(--ink);
   white-space: nowrap;
@@ -295,7 +295,7 @@
 .table th,
 .table td {
   padding: 9px 10px;
-  border-bottom: 1px solid #eef0f2;
+  border-bottom: 1px solid #f3ece9;
   text-align: left;
   font-weight: 400;
   white-space: nowrap;
@@ -362,7 +362,7 @@
 .somato {
   padding: 14px 16px;
   border-radius: 14px;
-  background: #fff7fa;
+  background: #fdf6f5;
 }
 
 .somatoValue {

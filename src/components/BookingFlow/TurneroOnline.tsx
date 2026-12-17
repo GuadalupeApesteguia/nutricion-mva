@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
 import RevealTitle from "@/components/RevealTitle";
 import {
@@ -11,12 +11,11 @@ import {
 } from "@/types/booking";
 import { SERVICES, AVAILABLE_SLOTS, NUTRITIONIST_INFO } from "@/data/services";
 import {
-  saveAppointment,
   buildWhatsAppLink,
   createGoogleCalendarUrl,
   downloadIcsFile,
 } from "@/utils/storage";
-import { useStoredAppointments } from "@/utils/useStoredAppointments";
+import type { BusySlot } from "@/lib/turnos";
 import {
   Check,
   ChevronLeft,
@@ -75,8 +74,23 @@ export default function TurneroOnline() {
       : 0;
   const overallProgress = Math.min(1, (currentStep - 1 + stepProgress) / 3);
 
-  // Existing appointments to disable already booked slots
-  const existingAppointments = useStoredAppointments();
+  const [bookingError, setBookingError] = useState<string | null>(null);
+
+  // Horarios ya reservados por cualquier paciente. Si no se pueden consultar,
+  // igual la base rechaza un turno repetido al confirmar.
+  const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  const loadBusySlots = useCallback(async () => {
+    try {
+      const res = await fetch("/api/appointments");
+      if (res.ok) setBusySlots((await res.json()).busy);
+    } catch (err) {
+      console.error("No se pudieron consultar los horarios ocupados:", err);
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- actualiza recién cuando responde el servidor
+    void loadBusySlots();
+  }, [loadBusySlots]);
 
   // Filtered services
   const filteredServices = useMemo(() => {
@@ -153,10 +167,8 @@ export default function TurneroOnline() {
   // Check which slots are booked on the selected date
   const bookedSlotsForSelectedDate = useMemo(() => {
     if (!selectedDate) return [];
-    return existingAppointments
-      .filter((app) => app.date === selectedDate && app.status !== "cancelado")
-      .map((app) => app.time);
-  }, [selectedDate, existingAppointments]);
+    return busySlots.filter((b) => b.date === selectedDate).map((b) => b.time);
+  }, [selectedDate, busySlots]);
 
   // Handle service select
   const handleSelectService = (service: Service) => {
@@ -189,47 +201,50 @@ export default function TurneroOnline() {
 
     setIsSubmitting(true);
 
-    // Determine modality based on service
-    const modality: Modality = selectedService.modalities.includes("presencial")
-      ? "presencial"
-      : "online";
+    setBookingError(null);
 
-    const newAppointment: Appointment = {
-      id: `mva-${Math.floor(1000 + Math.random() * 9000)}`,
-      createdAt: new Date().toISOString(),
-      serviceId: selectedService.id,
-      serviceName: selectedService.name,
-      modality,
-      date: selectedDate,
-      time: selectedTime,
-      patient: formData,
-      status: "confirmado",
-    };
+    // La modalidad que eligió el paciente, si el servicio la ofrece
+    const modality: Modality =
+      selectedService.modalities.find((m) => m === modalityFilter) ??
+      selectedService.modalities[0];
 
-    saveAppointment(newAppointment); // avisa el cambio y actualiza existingAppointments
-    setCreatedAppointment(newAppointment);
-
-    // Dispatch email notifications
     try {
       const res = await fetch("/api/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newAppointment),
+        body: JSON.stringify({
+          serviceId: selectedService.id,
+          modality,
+          date: selectedDate,
+          time: selectedTime,
+          patient: formData,
+        }),
       });
       const data = await res.json();
-      if (data?.simulated) {
-        setEmailNotice("simulado");
-      } else if (res.ok) {
-        setEmailNotice("enviado");
-      } else {
-        setEmailNotice("error");
+
+      if (res.status === 409) {
+        // Otro paciente reservó ese horario mientras se completaban los datos
+        setBookingError(data.error);
+        setSelectedTime("");
+        setCurrentStep(2);
+        await loadBusySlots();
+        return;
       }
+      if (!res.ok) {
+        setBookingError(data.error);
+        return;
+      }
+
+      setCreatedAppointment(data.appointment);
+      setEmailNotice(data.email);
+      setCurrentStep(4);
+      void loadBusySlots();
     } catch (err) {
-      console.error("Error al enviar notificaciones por correo:", err);
-      setEmailNotice("error");
+      console.error("Error al reservar:", err);
+      setBookingError("No pudimos guardar tu turno. Revisá tu conexión y probá de nuevo.");
+      return;
     } finally {
       setIsSubmitting(false);
-      setCurrentStep(4);
     }
 
     // Launch confetti!
@@ -316,7 +331,7 @@ export default function TurneroOnline() {
             }}
           >
             Elegí la modalidad que mejor se adapte a vos, seleccioná fecha y
-            horario disponible y confirmá en el acto directamente por WhatsApp.
+            horario disponible y confirmá en el acto.
           </p>
         </div>
 
@@ -548,6 +563,12 @@ export default function TurneroOnline() {
                 Cambiar Servicio
               </button>
             </div>
+
+            {bookingError && (
+              <p role="alert" style={{ color: "#dc2626", fontWeight: 600, marginBottom: "16px" }}>
+                {bookingError}
+              </p>
+            )}
 
             {/* Calendar & Time Slots Grid */}
             <div
@@ -783,7 +804,10 @@ export default function TurneroOnline() {
                           <button
                             key={slot}
                             disabled={isBooked}
-                            onClick={() => setSelectedTime(slot)}
+                            onClick={() => {
+                              setSelectedTime(slot);
+                              setBookingError(null);
+                            }}
                             style={{
                               padding: "10px 6px",
                               borderRadius: "var(--radius-sm)",
@@ -1314,6 +1338,12 @@ export default function TurneroOnline() {
                 />
               </div>
 
+              {bookingError && (
+                <p role="alert" style={{ color: "#dc2626", fontWeight: 600, marginBottom: "16px" }}>
+                  {bookingError}
+                </p>
+              )}
+
               {/* Form Buttons */}
               <div
                 style={{
@@ -1418,7 +1448,7 @@ export default function TurneroOnline() {
                   marginBottom: "20px",
                 }}
               >
-                Tu horario ya quedó confirmado en la agenda. Te enviamos el comprobante y todos los detalles a tu correo electrónico.
+                Tu horario ya quedó confirmado en la agenda.
               </p>
 
               {/* Email Sent Notice Box */}
@@ -1450,9 +1480,15 @@ export default function TurneroOnline() {
                   <Mail size={18} color="var(--primary-850)" />
                 </div>
                 <div style={{ fontSize: "0.85rem", color: "var(--primary-950)", lineHeight: 1.45 }}>
-                  <strong>Copia enviada a {createdAppointment.patient.email}</strong>
+                  <strong>
+                    {emailNotice === "error"
+                      ? "No pudimos mandarte el comprobante por mail"
+                      : `Copia enviada a ${createdAppointment.patient.email}`}
+                  </strong>
                   <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                    {emailNotice === "simulado"
+                    {emailNotice === "error"
+                      ? "Tu turno quedó guardado igual. Guardá esta pantalla."
+                      : emailNotice === "simulado"
                       ? "Modo de prueba activo: comprobante y notificación generados."
                       : "Comprobante con detalles e indicaciones previas enviado a tu bandeja."}
                   </div>

@@ -1,5 +1,20 @@
 import type { Metadata } from "next";
+import { Jost, Sacramento } from "next/font/google";
 import "./globals.css";
+
+// Letras del diseño: Jost para todo, Sacramento para "mva" y las palabras destacadas
+const jost = Jost({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-jost",
+  display: "swap",
+});
+const sacramento = Sacramento({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-sacramento",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Virginia Apesteguia | Nutrición Deportiva & Antropometría ISAK II - Turnos Online",
@@ -38,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es">
+    <html lang="es" data-scroll-behavior="smooth" className={`${jost.variable} ${sacramento.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </head>
