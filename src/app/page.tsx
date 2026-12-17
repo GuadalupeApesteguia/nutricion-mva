@@ -225,7 +225,11 @@ export default function Home() {
             <a href={`mailto:${NUTRITIONIST_INFO.email}`}>{NUTRITIONIST_INFO.email}</a>
           </div>
         </div>
-        <p className={s.copy}>© 2026 {NUTRITIONIST_INFO.name}</p>
+        <p className={s.copy}>
+          © 2026 {NUTRITIONIST_INFO.name} ·{" "}
+          <Link href="/privacidad" className={s.legal}>Privacidad</Link> ·{" "}
+          <Link href="/condiciones" className={s.legal}>Condiciones</Link>
+        </p>
       </footer>
     </main>
   );

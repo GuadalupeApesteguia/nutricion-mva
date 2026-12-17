@@ -625,3 +625,13 @@
     transition: none;
   }
 }
+
+.legal {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legal:hover {
+  color: #fff;
+}
