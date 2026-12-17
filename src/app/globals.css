@@ -74,6 +74,10 @@
 html {
   scroll-behavior: smooth;
   color-scheme: light;
+  /* Evita el scroll horizontal que generan elementos decorativos
+     rotados (ej: las tarjetas de atrás de la receta) al asomar
+     unos píxeles fuera de la pantalla en celulares angostos. */
+  overflow-x: hidden;
 }
 
 body {
