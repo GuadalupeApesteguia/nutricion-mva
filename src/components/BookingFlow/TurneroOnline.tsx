@@ -8,6 +8,8 @@ import { SERVICES, PRACTICE_LOCATIONS } from "@/data/services";
 import { BUSINESS } from "@/config/business";
 import { CONSENT_TEXT, CONSENT_TEXT_MINOR, bookingInfoNotice } from "@/config/legal";
 import TextWithLink from "@/components/TextWithLink";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   buildWhatsAppLink,
   createGoogleCalendarUrl,
@@ -120,6 +122,26 @@ export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSi
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [emailNotice, setEmailNotice] = useState<"enviado" | "simulado" | "error" | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
+
+  // Si la persona ya inició sesión con Google, su correo queda como predeterminado: así el turno
+  // aparece después en "Mi espacio". Se puede cambiar; si ya escribió otro, no se pisa.
+  const [emailFromSession, setEmailFromSession] = useState(false);
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => {
+        const email = data.user?.email?.toLowerCase();
+        if (!active || !email) return;
+        setFormData((prev) => (prev.email ? prev : { ...prev, email }));
+        setEmailFromSession(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Hora actual: se refresca cada minuto para que los horarios de hoy que pasan desaparezcan solos.
   const [now, setNow] = useState(() => new Date());
@@ -1128,7 +1150,7 @@ export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSi
                   {formData.isMinor ? "Correo electrónico del adulto responsable *" : "Correo electrónico *"}
                 </label>
                 <input
-                  {...fieldA11y("email")}
+                  {...fieldA11y("email", true)}
                   type="email"
                   autoComplete="email"
                   aria-required="true"
@@ -1138,6 +1160,11 @@ export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSi
                   style={inputStyle(formErrors.email)}
                 />
                 {fieldError("email")}
+                <span id="hint-email" style={hintStyle}>
+                  {emailFromSession && formData.email
+                    ? "✉️ Es el correo de tu sesión de Google: así ves y cancelás tus turnos en «Mi espacio». Podés cambiarlo."
+                    : "✉️ Usá el mismo correo de tu cuenta de Google: así ves y cancelás tus turnos en «Mi espacio»."}
+                </span>
               </div>
 
               <div>

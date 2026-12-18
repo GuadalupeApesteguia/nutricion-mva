@@ -258,7 +258,10 @@ export default async function MisDatosPage({
                   {turnos === null ? (
                     <p className={s.muted}>No pudimos cargar tus turnos. Probá de nuevo en un rato.</p>
                   ) : turnos.length === 0 ? (
-                    <p className={s.muted}>No tenés turnos próximos.</p>
+                    <p className={s.muted}>
+                      No tenés turnos próximos con el correo <strong>{user.email}</strong>. Si reservaste con otro
+                      correo, no aparece acá: escribile a Virginia por WhatsApp y te ayuda con ese turno.
+                    </p>
                   ) : (
                     <ul className={s.turnos}>
                       {turnos.map((t) => (
