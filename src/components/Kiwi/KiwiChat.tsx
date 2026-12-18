@@ -37,6 +37,8 @@ interface Msg {
   text: string;
   mood?: KiwiMood;
   chips?: Chip[];
+  /** Datos personales de una reserva: nunca se mandan a la IA. */
+  private?: boolean;
 }
 
 type Step = "idle" | "name" | "id" | "phone" | "email" | "confirm";
@@ -120,7 +122,7 @@ export default function KiwiChat() {
       setTyping(true);
       await sleep(reduceMotion.current ? 150 : Math.min(450 + reply.text.length * 7, 1300));
       setTyping(false);
-      push({ from: "bot", text: reply.text, mood: reply.mood, chips: reply.chips });
+      push({ from: "bot", text: reply.text, mood: reply.mood, chips: reply.chips, private: reply.private });
     },
     [push]
   );
@@ -259,6 +261,7 @@ export default function KiwiChat() {
         `• Mail: ${d.email}\n\n¿Confirmo el turno?`,
       mood: "happy",
       chips: [{ label: "Sí, confirmar", action: { t: "confirm" } }, ABORT],
+      private: true,
     });
   };
 
@@ -317,6 +320,7 @@ export default function KiwiChat() {
       await botSay({
         text: `¡Listo, ${appointment.patient.fullName.split(" ")[0]}! Tu turno de ${appointment.serviceName} quedó confirmado para el ${longDate(appointment.date)} a las ${appointment.time} hs.\n\n${mailNote} Virginia te va a escribir por WhatsApp al ${appointment.patient.phone} para coordinar el seguimiento.`,
         mood: "celebrate",
+        private: true,
         chips: [
           { label: "Agregar a Google Calendar", action: { t: "link", href: createGoogleCalendarUrl(appointment), external: true } },
           { label: "Ver Mi espacio", action: { t: "link", href: "/mis-datos" } },
@@ -441,7 +445,8 @@ export default function KiwiChat() {
     const text = input.trim();
     if (!text || typing) return;
     setInput("");
-    push({ from: "user", text });
+    // Lo que se escribe mientras se cargan los datos de la reserva es privado
+    push({ from: "user", text, private: ["name", "id", "phone", "email"].includes(flow.current.step) });
 
     const f = flow.current;
     if (f.step !== "idle" && /^(cancelar|cancela|salir|volver|dejalo)\b/.test(normalize(text))) {
@@ -472,7 +477,7 @@ export default function KiwiChat() {
 
   /** Pregunta a la IA con los últimos mensajes; devuelve null si no se pudo. */
   const askAI = async (text: string): Promise<AiReply | null> => {
-    const history = [...messages, { from: "user" as const, text }].slice(-10).map((m) => ({
+    const history = [...messages.filter((m) => !m.private), { from: "user" as const, text }].slice(-10).map((m) => ({
       role: m.from === "user" ? "user" : "assistant",
       content: m.text,
     }));

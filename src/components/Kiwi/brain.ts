@@ -40,6 +40,8 @@ export interface Reply {
   text: string;
   mood: KiwiMood;
   chips?: Chip[];
+  /** Incluye datos personales: no se manda a la IA. */
+  private?: boolean;
 }
 
 export const whatsappLink = (text: string) =>

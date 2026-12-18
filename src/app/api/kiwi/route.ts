@@ -5,8 +5,16 @@ import { KIWI_SCHEMA, KIWI_SYSTEM } from "@/lib/kiwi-prompt";
 
 export const maxDuration = 30;
 
-// Se puede cambiar por otro modelo con la variable KIWI_MODEL (por ejemplo uno más económico).
-const MODEL = process.env.KIWI_MODEL || "claude-opus-5-5";
+// Proveedor: Gemini si hay GEMINI_API_KEY; si no, Claude con ANTHROPIC_API_KEY.
+// La variable KIWI_MODEL cambia el modelo del proveedor que se esté usando.
+const geminiConfigurado = () => Boolean(process.env.GEMINI_API_KEY);
+const CLAUDE_MODEL = process.env.KIWI_MODEL || "claude-opus-5-5";
+const GEMINI_MODEL = process.env.KIWI_MODEL || "gemini-3.5-flash-lite";
+
+interface Turn {
+  role: "user" | "assistant";
+  content: string;
+}
 
 const MAX_TURNS = 10;
 const MAX_CHARS = 600;
@@ -37,9 +45,9 @@ function limited(ip: string): boolean {
 }
 
 /** Deja solo los últimos mensajes de texto, empezando y terminando en uno de la persona. */
-function cleanMessages(raw: unknown): Anthropic.MessageParam[] | null {
+function cleanMessages(raw: unknown): Turn[] | null {
   if (!Array.isArray(raw)) return null;
-  const out: Anthropic.MessageParam[] = [];
+  const out: Turn[] = [];
   for (const m of (raw as ({ role?: unknown; content?: unknown } | null)[]).slice(-MAX_TURNS)) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") return null;
     const content = m.content.trim().slice(0, MAX_CHARS);
@@ -54,7 +62,8 @@ function cleanMessages(raw: unknown): Anthropic.MessageParam[] | null {
 function parseReply(text: string): AiReply | null {
   let data: Partial<AiReply>;
   try {
-    data = JSON.parse(text);
+    // Algunos modelos envuelven el JSON en un bloque de código
+    data = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
   } catch {
     return null;
   }
@@ -69,6 +78,54 @@ function parseReply(text: string): AiReply | null {
 
 let client: Anthropic | null = null;
 
+/** Devuelve el texto del modelo, o null si no quiso o no pudo contestar. */
+async function askClaude(messages: Turn[]): Promise<string | null> {
+  client ??= new Anthropic({ timeout: 20_000, maxRetries: 1 });
+  const response = await client.messages.create({
+    model: CLAUDE_MODEL,
+    max_tokens: 1500,
+    system: KIWI_SYSTEM,
+    messages,
+    output_config: { effort: "low", format: { type: "json_schema", schema: KIWI_SCHEMA } },
+  });
+  if (response.stop_reason === "refusal") return null;
+  return response.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? null;
+}
+
+interface GeminiResponse {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  promptFeedback?: { blockReason?: string };
+}
+
+async function askGemini(messages: Turn[]): Promise<string | null> {
+  const call = (structured: boolean) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: KIWI_SYSTEM }] },
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: {
+          maxOutputTokens: 1500,
+          ...(structured && { responseMimeType: "application/json", responseJsonSchema: KIWI_SCHEMA }),
+        },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+  let res = await call(true);
+  // Si Gemini rechaza el esquema, se reintenta sin él: el prompt ya pide el JSON y se valida acá.
+  if (res.status === 400) res = await call(false);
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as GeminiResponse;
+  if (data.promptFeedback?.blockReason) return null;
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+  return text || null;
+}
+
 export async function POST(request: NextRequest) {
   // Solo desde esta misma web
   const origin = request.headers.get("origin");
@@ -82,7 +139,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "ia_no_configurada" }, { status: 503 });
   }
 
@@ -101,20 +158,10 @@ export async function POST(request: NextRequest) {
   if (!messages) return NextResponse.json({ error: "Pedido inválido" }, { status: 400 });
 
   try {
-    client ??= new Anthropic({ timeout: 20_000, maxRetries: 1 });
-    const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 1500,
-      system: KIWI_SYSTEM,
-      messages,
-      output_config: { effort: "low", format: { type: "json_schema", schema: KIWI_SCHEMA } },
-    });
+    const text = geminiConfigurado() ? await askGemini(messages) : await askClaude(messages);
 
-    // Si el modelo se niega a contestar, el chat sigue con sus respuestas guionadas.
-    if (response.stop_reason === "refusal") {
-      return NextResponse.json({ error: "sin_respuesta" }, { status: 422 });
-    }
-    const text = response.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? "";
+    // Si el modelo no quiso contestar, el chat sigue con sus respuestas guionadas.
+    if (!text) return NextResponse.json({ error: "sin_respuesta" }, { status: 422 });
     const reply = parseReply(text);
     if (!reply) return NextResponse.json({ error: "sin_respuesta" }, { status: 502 });
     return NextResponse.json(reply);
