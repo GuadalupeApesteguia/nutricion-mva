@@ -1128,7 +1128,7 @@ export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSi
                   {formData.isMinor ? "Correo electrónico del adulto responsable *" : "Correo electrónico *"}
                 </label>
                 <input
-                  {...fieldA11y("email")}
+                  {...fieldA11y("email", true)}
                   type="email"
                   autoComplete="email"
                   aria-required="true"
@@ -1138,6 +1138,9 @@ export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSi
                   style={inputStyle(formErrors.email)}
                 />
                 {fieldError("email")}
+                <span id="hint-email" style={hintStyle}>
+                  ✉️ Usá el mismo correo de tu cuenta de Google: así ves y cancelás tus turnos en «Mi espacio».
+                </span>
               </div>
 
               <div>

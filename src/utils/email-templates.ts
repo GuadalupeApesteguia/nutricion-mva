@@ -2,6 +2,7 @@ import { Appointment } from "@/types/booking";
 import { NUTRITIONIST_INFO } from "@/data/services";
 import { createGoogleCalendarUrl } from "@/utils/storage";
 import { venueFor } from "@/lib/availability";
+import { BUSINESS } from "@/config/business";
 
 /** Todo lo que escribe el paciente se escapa: un nombre con HTML no tiene que armar un mail raro. */
 function esc(value: string | undefined): string {
@@ -96,6 +97,10 @@ export function generatePatientConfirmationEmail(appointment: Appointment): stri
                   💬 <strong>Envío del plan nutricional:</strong> Virginia se contactará a tu WhatsApp (<strong>${esc(appointment.patient.phone)}</strong>) para enviarte tu plan personalizado y realizar el seguimiento.
                 </p>
               </div>
+
+              <p style="margin: 0 0 24px; color: #666; font-size: 13px; line-height: 1.5;">
+                Para ver o cancelar tu turno, entrá a <a href="${BUSINESS.siteUrl}/mis-datos" style="color: #c06f8c;">Mi espacio</a> con una cuenta de Google que use este mismo correo (<strong>${esc(appointment.patient.email)}</strong>). Si no, escribile a Virginia por WhatsApp.
+              </p>
 
               <!-- Appointment Details Box -->
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fbf8fa; border-radius: 12px; border: 1px solid #dcecf5; margin-bottom: 24px;">
