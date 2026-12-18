@@ -7,7 +7,8 @@ import { SERVICES } from "@/data/services";
 import type { Appointment, Modality, Service } from "@/types/booking";
 import type { BusySlot } from "@/lib/turnos";
 import { createGoogleCalendarUrl } from "@/utils/storage";
-import KiwiAvatar, { type KiwiMood } from "./KiwiAvatar";
+import type { KiwiMood } from "./KiwiAvatar";
+import Kiwi3D from "./Kiwi3D";
 import {
   CHIP_BY_KEY,
   FALLBACK,
@@ -527,9 +528,8 @@ export default function KiwiChat() {
 
   return (
     <>
-      {!open && (
-        <div className={s.launcherWrap}>
-          {teaser && <p className={s.teaser}>¿Te ayudo con tu turno?</p>}
+      <div className={s.launcherWrap} style={open ? { display: "none" } : undefined}>
+          {teaser && !open && <p className={s.teaser}>¿Te ayudo con tu turno?</p>}
           <button
             ref={launcherRef}
             type="button"
@@ -541,10 +541,9 @@ export default function KiwiChat() {
               setOpen(true);
             }}
           >
-            <KiwiAvatar mood="wave" size={46} />
+            <Kiwi3D decorative />
           </button>
         </div>
-      )}
 
       {open && (
         <section className={s.panel} role="dialog" aria-label="Chat con Kiwi, el asistente de Virginia">
@@ -558,7 +557,12 @@ export default function KiwiChat() {
               </svg>
             </button>
             <span className={s.headAvatar}>
-              <KiwiAvatar mood="calm" size={44} />
+              <Kiwi3D
+                decorative
+                mood={last?.from === "bot" ? last.mood : undefined}
+                reactKey={last?.id}
+                thinking={typing}
+              />
             </span>
             <div className={s.headText}>
               <p className={s.name}>Kiwi</p>
@@ -574,9 +578,6 @@ export default function KiwiChat() {
                 </p>
               ) : (
                 <div key={m.id} className={s.botRow}>
-                  <span className={s.botAvatar}>
-                    <KiwiAvatar mood={m.mood ?? "happy"} size={34} />
-                  </span>
                   <p className={s.bot}>{m.text}</p>
                 </div>
               )
@@ -584,9 +585,6 @@ export default function KiwiChat() {
 
             {typing && (
               <div className={s.botRow}>
-                <span className={s.botAvatar}>
-                  <KiwiAvatar mood="think" size={34} />
-                </span>
                 <div className={s.typing} role="status" aria-label="Kiwi está escribiendo">
                   <span className={s.dot} />
                   <span className={s.dot} />
