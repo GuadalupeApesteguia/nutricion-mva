@@ -71,6 +71,7 @@ export default async function MedicionesPage() {
     supabase
       .from("measurements")
       .select("id, measured_on, peso_kg, grasa_pct, masa_muscular_kg, patients(full_name)")
+      .is("deleted_at", null)
       .order("measured_on", { ascending: false })
       .order("id", { ascending: false })
       .limit(12),
@@ -101,6 +102,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Logo />
         <nav className={s.headerLinks}>
           <Link href="/admin">Turnos</Link>
+          <Link href="/admin/dias">Días sin atención</Link>
+          <Link href="/admin/solicitudes">Pedidos de datos</Link>
           <Link href="/mis-datos">Mis datos</Link>
         </nav>
       </header>

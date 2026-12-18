@@ -546,3 +546,55 @@
     transition: none;
   }
 }
+
+/* ---------- Días sin atención y pedidos de datos ---------- */
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+
+.inlineForm .field {
+  min-width: 220px;
+}
+
+.sectionTitle {
+  margin: 32px 0 12px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.mutedText {
+  color: #6b605c;
+  margin-bottom: 12px !important;
+  font-size: 15px;
+}
+
+.simpleList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.simpleItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #fff;
+  border: 1px solid #f0dedc;
+  border-radius: 18px;
+  font-size: 15px;
+}
+
+.simpleItem[data-overdue="true"] {
+  border-color: #d97b72;
+  background: #fff6f5;
+}

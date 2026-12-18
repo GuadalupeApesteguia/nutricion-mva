@@ -64,11 +64,12 @@ export default function TurnosAdmin({
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("¿Estás segura de eliminar este turno?")) return;
+    if (!confirm("¿Estás segura de eliminar este turno? Deja de verse en la agenda y se libera el horario.")) return;
     setError(null);
+    // Baja lógica: el turno queda guardado con deleted_at (la historia clínica no se borra desde la web)
     const { error: err } = await supabase
       .from("appointments")
-      .delete()
+      .update({ deleted_at: new Date().toISOString() })
       .eq("id", id)
       .select("id")
       .single();
@@ -177,6 +178,8 @@ export default function TurnosAdmin({
         <Logo />
         <nav aria-label="Panel" className={s.nav}>
           <Link href="/admin" className={s.navActive} aria-current="page">Turnos</Link>
+          <Link href="/admin/dias">Días sin atención</Link>
+          <Link href="/admin/solicitudes">Pedidos de datos</Link>
           <Link href="/admin/mediciones">Mediciones</Link>
           <Link href="/mis-datos">Mis datos</Link>
           <Link href="/" className={s.navOutline}>Ver la web</Link>

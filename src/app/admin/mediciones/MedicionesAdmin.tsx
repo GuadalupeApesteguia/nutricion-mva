@@ -145,9 +145,10 @@ export default function MedicionesAdmin({
   }
 
   async function onDelete(id: number) {
-    if (!confirm("¿Borrar esta medición? No se puede deshacer.")) return;
+    if (!confirm("¿Quitar esta medición? Deja de verse, pero queda guardada en la historia clínica.")) return;
     const supabase = createClient();
-    const { error } = await supabase.from("measurements").delete().eq("id", id);
+    // Baja lógica: la medición queda guardada con deleted_at (Ley 26.529: la historia clínica se conserva)
+    const { error } = await supabase.from("measurements").update({ deleted_at: new Date().toISOString() }).eq("id", id);
     if (error) setMsg({ ok: false, text: error.message });
     else router.refresh();
   }
