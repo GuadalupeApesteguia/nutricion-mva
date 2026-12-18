@@ -1,6 +1,8 @@
-import { AVAILABLE_SLOTS, NUTRITIONIST_INFO } from "@/data/services";
+import { NUTRITIONIST_INFO, SERVICES } from "@/data/services";
+import { BUSINESS } from "@/config/business";
 import type { Modality } from "@/types/booking";
 import type { BusySlot } from "@/lib/turnos";
+import { addDays, getAvailableSlots, nowInArgentina } from "@/lib/availability";
 import type { KiwiMood } from "./KiwiAvatar";
 
 export type IntentId =
@@ -120,25 +122,29 @@ export const REPLIES: Record<Exclude<IntentId, "book">, Reply> = {
   },
   price: {
     text:
-      "Los valores de cada consulta, y si trabaja con tu obra social o prepaga, te los confirma Virginia directamente. Escribile por WhatsApp y te responde a la brevedad.",
+      BUSINESS.prices
+        ? `Los valores son:\n${SERVICES.filter((s) => BUSINESS.prices?.[s.id] !== undefined)
+            .map((s) => `• ${s.name}: $${BUSINESS.prices?.[s.id].toLocaleString("es-AR")}`)
+            .join("\n")}\n\nSi trabaja con tu obra social o prepaga, te lo confirma Virginia por WhatsApp.`
+        : "Los valores de cada consulta, y si trabaja con tu obra social o prepaga, te los confirma Virginia directamente. Escribile por WhatsApp y te responde a la brevedad.",
     mood: "happy",
     chips: [toWhatsApp("Escribirle a Virginia", "¡Hola Virginia! Quería consultarte por los valores de las consultas."), intent("Reservar turno", "book")],
   },
   place: {
     text:
-      "Virginia atiende en Bahía Blanca según el día:\n• Lunes: consultorio de Paraguay 316 (Espacio Ventaja Deportiva)\n• Martes: consultorio de calle Lavalle (macrocentro)\n• Miércoles: Club Atlético Pacífico\n• Viernes: Gimnasio Dubie\n\nY de lunes a viernes también atiende online, estés donde estés.",
+      "Virginia atiende en Bahía Blanca según el día:\n• Lunes: consultorio de Paraguay 316 (Espacio Ventaja Deportiva)\n• Martes: consultorio de calle Lavalle (macrocentro)\n• Miércoles: Club Atlético Pacífico\n• Viernes: Gimnasio Dubie\n\nLos jueves no hay sede presencial. Y de lunes a viernes también atiende online, estés donde estés.",
     mood: "happy",
     chips: [intent("Reservar turno", "book"), intent("Atención online", "online")],
   },
   hours: {
     text:
-      "Virginia atiende de lunes a viernes, siempre con turno previo. Los horarios disponibles los ves al reservar, y yo mismo te los muestro si querés sacar uno.",
+      "Virginia atiende de lunes a viernes, siempre con turno previo (los jueves, solo online; los feriados no atiende). Los horarios disponibles los ves al reservar, y yo mismo te los muestro si querés sacar uno.",
     mood: "happy",
     chips: [intent("Reservar turno", "book"), intent("Dónde atiende", "place")],
   },
   cancel: {
     text:
-      "Para cancelar o reprogramar un turno escribile a Virginia por WhatsApp, lo mejor es con al menos 24 hs de anticipación así otra persona puede aprovechar ese horario.",
+      `Para cancelar o reprogramar un turno escribile a Virginia por WhatsApp, lo mejor es con al menos ${BUSINESS.cancellationHours} hs de anticipación así otra persona puede aprovechar ese horario.`,
     mood: "happy",
     chips: [toWhatsApp("Escribirle a Virginia", "¡Hola Virginia! Necesito cancelar o reprogramar mi turno."), intent("Reservar turno", "book")],
   },
@@ -221,7 +227,6 @@ export const CHIP_BY_KEY: Record<AiChipKey, Chip> = {
 
 // ---------- Turnos ----------
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export interface Slot {
@@ -229,22 +234,26 @@ export interface Slot {
   time: string;
 }
 
-/** Próximos horarios libres: por cada día hábil, el primero de la mañana y el primero de la tarde. */
-export function freeSlots(busy: BusySlot[], now: Date = new Date(), days = 21): Slot[] {
-  const taken = new Set(busy.map((b) => `${b.date}|${b.time}`));
+/**
+ * Próximos horarios libres: por cada día habilitado, el primero de la mañana y el primero de la tarde.
+ * Usa las mismas reglas que el turnero y el servidor (feriados, jueves, días sin atención, sede y duración).
+ */
+export function freeSlots(
+  busy: BusySlot[],
+  blocked: string[],
+  serviceId: string,
+  modality: Modality,
+  now: Date = new Date(),
+  days = 21
+): Slot[] {
+  const today = nowInArgentina(now).date;
   const out: Slot[] = [];
   for (let i = 0; i < days; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    if (d.getDay() === 0 || d.getDay() === 6) continue;
-    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const free = AVAILABLE_SLOTS.filter((time) => {
-      if (taken.has(`${date}|${time}`)) return false;
-      if (i > 0) return true;
-      const [h, m] = time.split(":").map(Number);
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime() > now.getTime() + 60 * 60 * 1000;
-    });
-    const morning = free.find((t) => t < "13:00");
-    const afternoon = free.find((t) => t >= "14:00");
+    const date = addDays(today, i);
+    const day = getAvailableSlots(date, serviceId, modality, { now, busy, blockedDates: blocked });
+    const free = day.slots.filter((s) => s.status === "libre").map((s) => s.time);
+    const morning = free.find((x) => x < "13:00");
+    const afternoon = free.find((x) => x >= "14:00");
     if (morning) out.push({ date, time: morning });
     if (afternoon) out.push({ date, time: afternoon });
   }

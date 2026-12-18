@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI_CHIP_KEYS, AI_MOODS, type AiChipKey, type AiReply } from "@/components/Kiwi/brain";
 import { KIWI_SCHEMA, KIWI_SYSTEM } from "@/lib/kiwi-prompt";
+import { BUSINESS } from "@/config/business";
 
 export const maxDuration = 30;
 
@@ -137,6 +138,10 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: "No permitido" }, { status: 403 });
     }
+  }
+
+  if (!BUSINESS.kiwiAiEnabled) {
+    return NextResponse.json({ error: "ia_desactivada" }, { status: 503 });
   }
 
   if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
