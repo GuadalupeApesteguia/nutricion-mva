@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import SiteFooter from "@/components/SiteFooter";
 import s from "./Legal.module.css";
 
 export default function LegalPage({
@@ -29,6 +30,7 @@ export default function LegalPage({
         <p className={s.updated}>Última actualización: {updated}</p>
         {children}
       </main>
+      <SiteFooter />
     </div>
   );
 }

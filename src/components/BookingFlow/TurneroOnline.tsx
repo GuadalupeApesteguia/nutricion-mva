@@ -1,21 +1,26 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
 import RevealTitle from "@/components/RevealTitle";
-import {
-  Service,
-  Modality,
-  PatientData,
-  Appointment,
-} from "@/types/booking";
-import { SERVICES, AVAILABLE_SLOTS, NUTRITIONIST_INFO } from "@/data/services";
+import { Service, Modality, PatientData, Appointment } from "@/types/booking";
+import { SERVICES, PRACTICE_LOCATIONS } from "@/data/services";
+import { BUSINESS } from "@/config/business";
+import { CONSENT_TEXT, CONSENT_TEXT_MINOR, bookingInfoNotice, splitLink } from "@/config/legal";
 import {
   buildWhatsAppLink,
   createGoogleCalendarUrl,
   downloadIcsFile,
 } from "@/utils/storage";
-import type { BusySlot } from "@/lib/turnos";
+import {
+  BLOCK_REASON_LABEL,
+  addDays,
+  getAvailableSlots,
+  nowInArgentina,
+  venueFor,
+  weekdayOf,
+  type BusySlot,
+} from "@/lib/availability";
 import {
   Check,
   ChevronLeft,
@@ -29,7 +34,87 @@ import {
 
 const STEP_LABELS = ["Servicio", "Día y horario", "Tus datos", "Listo"];
 
-export default function TurneroOnline() {
+const MONTH_NAMES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+const WEEKDAY_NAMES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "lunes 21 de diciembre de 2026" (para lectores de pantalla y para el resumen). */
+function longDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return `${WEEKDAY_NAMES[weekdayOf(dateStr)]} ${d} de ${MONTH_NAMES[m - 1].toLowerCase()} de ${y}`;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const DEFAULT_GOAL = "Rendimiento deportivo general";
+
+const EMPTY_FORM: PatientData = {
+  fullName: "",
+  phone: "",
+  email: "",
+  idNumber: "",
+  sportOrGoal: DEFAULT_GOAL,
+  notes: "",
+  isMinor: false,
+  guardianName: "",
+  guardianDni: "",
+};
+
+// Cloudflare Turnstile (se carga solo si hay clave configurada)
+interface TurnstileApi {
+  render: (
+    el: HTMLElement,
+    options: {
+      sitekey: string;
+      language?: string;
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+    }
+  ) => string;
+  reset: (id?: string) => void;
+  remove: (id: string) => void;
+}
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+/** Texto con un enlace [texto](/ruta): el enlace se abre en pestaña nueva para no perder el formulario. */
+function TextWithLink({ text }: { text: string }) {
+  const parts = splitLink(text);
+  if (!parts) return <>{text}</>;
+  return (
+    <>
+      {parts.before}
+      <a href={parts.href} target="_blank" rel="noopener" style={{ color: "var(--primary-800)", fontWeight: 700, textDecoration: "underline" }}>
+        {parts.label}
+      </a>
+      {parts.after}
+    </>
+  );
+}
+
+/** Aviso informativo bajo el formulario; "Política de privacidad" es un enlace. REVISIÓN LEGAL (ver config/legal.ts). */
+function InfoNotice() {
+  const text = bookingInfoNotice();
+  const label = "Política de privacidad";
+  const at = text.lastIndexOf(label);
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href="/privacidad" target="_blank" rel="noopener" style={{ color: "var(--primary-800)", fontWeight: 700, textDecoration: "underline" }}>
+        {label}
+      </a>
+      {text.slice(at + label.length)}
+    </>
+  );
+}
+
+export default function TurneroOnline({ turnstileSiteKey = null }: { turnstileSiteKey?: string | null }) {
   // 1: servicio · 2: día y horario · 3: tus datos · 4: confirmación
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
@@ -40,14 +125,8 @@ export default function TurneroOnline() {
   const [selectedTime, setSelectedTime] = useState<string>("");
 
   // Patient form state
-  const [formData, setFormData] = useState<PatientData>({
-    fullName: "",
-    phone: "",
-    email: "",
-    idNumber: "",
-    sportOrGoal: "Rendimiento y composición corporal",
-    notes: "",
-  });
+  const [formData, setFormData] = useState<PatientData>(EMPTY_FORM);
+  const [consent, setConsent] = useState(false);
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [createdAppointment, setCreatedAppointment] =
@@ -56,13 +135,25 @@ export default function TurneroOnline() {
   const [emailNotice, setEmailNotice] = useState<"enviado" | "simulado" | "error" | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
 
-  // Horarios ya reservados por cualquier paciente. Si no se pueden consultar,
-  // igual la base rechaza un turno repetido al confirmar.
+  // Hora actual: se refresca cada minuto para que los horarios de hoy que pasan desaparezcan solos.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Horarios ya reservados por cualquier paciente y días sin atención. Si no se pueden consultar,
+  // igual el servidor y la base rechazan un turno repetido al confirmar.
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  const [blockedDates, setBlockedDates] = useState<string[]>([]);
   const loadBusySlots = useCallback(async () => {
     try {
       const res = await fetch("/api/appointments");
-      if (res.ok) setBusySlots((await res.json()).busy);
+      if (res.ok) {
+        const data = await res.json();
+        setBusySlots(data.busy ?? []);
+        setBlockedDates((data.blocked ?? []).map((b: { date: string }) => b.date));
+      }
     } catch (err) {
       console.error("No se pudieron consultar los horarios ocupados:", err);
     }
@@ -78,93 +169,165 @@ export default function TurneroOnline() {
     return SERVICES.filter((s) => s.modalities.includes(modalityFilter));
   }, [modalityFilter]);
 
-  // Calendar helpers
-  const today = new Date();
-  const [calendarMonth, setCalendarMonth] = useState<Date>(
-    new Date(today.getFullYear(), today.getMonth(), 1)
-  );
+  // La modalidad que eligió el paciente, si el servicio la ofrece
+  const modality: Modality | null = selectedService
+    ? (selectedService.modalities.find((m) => m === modalityFilter) ?? selectedService.modalities[0])
+    : null;
 
-  const monthNames = [
-    "Enero",
-    "Febrero",
-    "Marzo",
-    "Abril",
-    "Mayo",
-    "Junio",
-    "Julio",
-    "Agosto",
-    "Septiembre",
-    "Octubre",
-    "Noviembre",
-    "Diciembre",
-  ];
+  // ---- Calendario
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+    const today = nowInArgentina(new Date()).date;
+    return new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1);
+  });
+  const monthKey = `${calendarMonth.getFullYear()}-${pad(calendarMonth.getMonth() + 1)}`;
+  const isCurrentMonth = monthKey === nowInArgentina(now).date.slice(0, 7);
 
   const handlePrevMonth = () => {
-    setCalendarMonth(
-      new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1)
-    );
+    if (isCurrentMonth) return;
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
   };
-
   const handleNextMonth = () => {
-    setCalendarMonth(
-      new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)
-    );
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
   };
 
-  // Generate calendar days for current month
+  // Cada día con su motivo si no se puede reservar (la misma lógica que valida el servidor)
   const calendarDays = useMemo(() => {
+    if (!selectedService || !modality) return [];
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
     const firstDayIndex = new Date(year, month, 1).getDay(); // 0 = Domingo
-    // Normalize to Monday = 0
-    const startingDay = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+    const startingDay = firstDayIndex === 0 ? 6 : firstDayIndex - 1; // Lunes = 0
     const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const ctx = { now, busy: busySlots, blockedDates };
 
-    const days = [];
-    for (let i = 0; i < startingDay; i++) {
-      days.push(null);
-    }
+    const days: ({ dayNumber: number; dateStr: string; reason: string | null } | null)[] = [];
+    for (let i = 0; i < startingDay; i++) days.push(null);
     for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(
-        d
-      ).padStart(2, "0")}`;
-      const dayOfWeek = new Date(year, month, d).getDay();
-      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sábado o Domingo cerrado
-      const isPast =
-        new Date(year, month, d, 23, 59, 59).getTime() < today.getTime();
-
-      days.push({
-        dayNumber: d,
-        dateStr,
-        isWeekend,
-        isPast,
-        isDisabled: isWeekend || isPast,
-      });
+      const dateStr = `${year}-${pad(month + 1)}-${pad(d)}`;
+      const day = getAvailableSlots(dateStr, selectedService.id, modality, ctx);
+      let reason: string | null = null;
+      if (day.blocked) reason = BLOCK_REASON_LABEL[day.blocked];
+      else if (day.slots.length === 0) reason = "Sin horarios disponibles";
+      else if (day.slots.every((s) => s.status === "ocupado")) reason = "Completo";
+      days.push({ dayNumber: d, dateStr, reason });
     }
     return days;
-  }, [calendarMonth, today]);
+  }, [calendarMonth, selectedService, modality, now, busySlots, blockedDates]);
 
-  // Check which slots are booked on the selected date
-  const bookedSlotsForSelectedDate = useMemo(() => {
-    if (!selectedDate) return [];
-    return busySlots.filter((b) => b.date === selectedDate).map((b) => b.time);
-  }, [selectedDate, busySlots]);
+  // Horarios del día elegido y dónde se atiende ese día
+  const daySlots = useMemo(() => {
+    if (!selectedDate || !selectedService || !modality) return null;
+    return getAvailableSlots(selectedDate, selectedService.id, modality, { now, busy: busySlots, blockedDates });
+  }, [selectedDate, selectedService, modality, now, busySlots, blockedDates]);
+  const venue = selectedDate && modality ? venueFor(selectedDate, modality) : null;
+
+  // Navegación con flechas dentro del calendario (un solo día con tabindex=0)
+  const dayRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [focusDate, setFocusDate] = useState("");
+  const pendingFocus = useRef(false);
+  const tabStop = useMemo(() => {
+    const real = calendarDays.filter((d): d is NonNullable<typeof d> => d !== null);
+    if (real.some((d) => d.dateStr === focusDate)) return focusDate;
+    if (real.some((d) => d.dateStr === selectedDate)) return selectedDate;
+    return real.find((d) => d.reason === null)?.dateStr ?? real[0]?.dateStr ?? "";
+  }, [calendarDays, focusDate, selectedDate]);
+
+  useEffect(() => {
+    if (pendingFocus.current) {
+      dayRefs.current[focusDate]?.focus();
+      pendingFocus.current = false;
+    }
+  }, [focusDate, calendarMonth]);
+
+  const onGridKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step === undefined || !tabStop) return;
+    e.preventDefault();
+    const target = addDays(tabStop, step);
+    if (target.slice(0, 7) !== monthKey) {
+      const [y, m] = target.split("-").map(Number);
+      setCalendarMonth(new Date(y, m - 1, 1));
+    }
+    pendingFocus.current = true;
+    setFocusDate(target);
+  };
+
+  // ---- Captcha (Cloudflare Turnstile)
+  const turnstileBox = useRef<HTMLDivElement>(null);
+  const turnstileWidget = useRef<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  useEffect(() => {
+    if (currentStep !== 3 || !turnstileSiteKey) return;
+    let cancelled = false;
+    const mount = () => {
+      if (cancelled || !turnstileBox.current || !window.turnstile || turnstileWidget.current) return;
+      turnstileWidget.current = window.turnstile.render(turnstileBox.current, {
+        sitekey: turnstileSiteKey,
+        language: "es",
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => {
+          setTurnstileToken("");
+          setTurnstileFailed(true);
+        },
+      });
+    };
+
+    let script = document.getElementById("turnstile-script") as HTMLScriptElement | null;
+    if (window.turnstile) {
+      mount();
+    } else {
+      if (!script) {
+        script = document.createElement("script");
+        script.id = "turnstile-script";
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.onerror = () => setTurnstileFailed(true);
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", mount);
+    }
+    return () => {
+      cancelled = true;
+      script?.removeEventListener("load", mount);
+      if (turnstileWidget.current && window.turnstile) window.turnstile.remove(turnstileWidget.current);
+      turnstileWidget.current = null;
+      setTurnstileToken("");
+    };
+  }, [currentStep, turnstileSiteKey]);
+
+  const resetTurnstile = () => {
+    if (turnstileWidget.current && window.turnstile) window.turnstile.reset(turnstileWidget.current);
+    setTurnstileToken("");
+  };
 
   // Validate form
   const validateForm = () => {
     const errors: { [key: string]: string } = {};
     if (!formData.fullName.trim()) errors.fullName = "El nombre es obligatorio.";
+    if (BUSINESS.dniRequired && !formData.idNumber.trim())
+      errors.idNumber = "Ingresá tu DNI o pasaporte.";
     if (!formData.phone.trim())
       errors.phone = "El número de WhatsApp es necesario para contactarte.";
-    if (!formData.email.trim() || !formData.email.includes("@"))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()))
       errors.email = "Ingresá un correo electrónico válido.";
-    if (!formData.idNumber.trim())
-      errors.idNumber = "Ingresá tu DNI o pasaporte.";
+    if (formData.isMinor) {
+      if (!formData.guardianName?.trim()) errors.guardianName = "Completá el nombre del adulto responsable.";
+      if (!formData.guardianDni?.trim()) errors.guardianDni = "Completá el DNI del adulto responsable.";
+    }
+    if (!consent) errors.consent = "Para reservar tenés que aceptar la Política de privacidad.";
     setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    const first = Object.keys(errors)[0];
+    if (first) document.getElementById(`field-${first}`)?.focus();
+    return !first;
   };
 
   const handleSelectService = (service: Service) => {
+    if (selectedService?.id !== service.id) {
+      setSelectedDate("");
+      setSelectedTime("");
+    }
     setSelectedService(service);
     setBookingError(null);
     setCurrentStep(2);
@@ -179,7 +342,7 @@ export default function TurneroOnline() {
   // Handle booking submission
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedService || !selectedDate || !selectedTime) {
+    if (!selectedService || !modality || !selectedDate || !selectedTime) {
       setBookingError("Elegí un servicio, un día y un horario antes de confirmar.");
       return;
     }
@@ -188,10 +351,9 @@ export default function TurneroOnline() {
     setIsSubmitting(true);
     setBookingError(null);
 
-    // La modalidad que eligió el paciente, si el servicio la ofrece
-    const modality: Modality =
-      selectedService.modalities.find((m) => m === modalityFilter) ??
-      selectedService.modalities[0];
+    const patient: PatientData = formData.isMinor
+      ? formData
+      : { ...formData, isMinor: false, guardianName: undefined, guardianDni: undefined };
 
     try {
       const res = await fetch("/api/appointments", {
@@ -202,10 +364,12 @@ export default function TurneroOnline() {
           modality,
           date: selectedDate,
           time: selectedTime,
-          patient: formData,
+          patient,
+          consent,
+          turnstileToken,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.status === 409) {
         // Otro paciente reservó ese horario mientras se completaban los datos
@@ -216,7 +380,8 @@ export default function TurneroOnline() {
         return;
       }
       if (!res.ok) {
-        setBookingError(data.error);
+        setBookingError(data.error ?? "No pudimos guardar tu turno. Probá de nuevo.");
+        resetTurnstile();
         return;
       }
 
@@ -227,6 +392,7 @@ export default function TurneroOnline() {
     } catch (err) {
       console.error("Error al reservar:", err);
       setBookingError("No pudimos guardar tu turno. Revisá tu conexión y probá de nuevo.");
+      resetTurnstile();
       return;
     } finally {
       setIsSubmitting(false);
@@ -253,14 +419,9 @@ export default function TurneroOnline() {
     setSelectedDate("");
     setSelectedTime("");
     setEmailNotice(null);
-    setFormData({
-      fullName: "",
-      phone: "",
-      email: "",
-      idNumber: "",
-      sportOrGoal: "Rendimiento y composición corporal",
-      notes: "",
-    });
+    setFormData(EMPTY_FORM);
+    setConsent(false);
+    setFormErrors({});
     setCreatedAppointment(null);
     setCurrentStep(1);
   };
@@ -280,6 +441,23 @@ export default function TurneroOnline() {
     fontSize: "0.9rem",
     backgroundColor: "#ffffff",
   });
+  const errorStyle: React.CSSProperties = { fontSize: "0.76rem", color: "#b91c1c", display: "block", marginTop: "4px" };
+  const hintStyle: React.CSSProperties = { fontSize: "0.74rem", color: "var(--text-muted)", display: "block", marginTop: "4px" };
+
+  /** Atributos de accesibilidad de un campo con posible error. */
+  const fieldA11y = (name: string, hint?: boolean) => ({
+    id: `field-${name}`,
+    name,
+    "aria-invalid": formErrors[name] ? (true as const) : undefined,
+    "aria-describedby":
+      [formErrors[name] ? `error-${name}` : "", hint ? `hint-${name}` : ""].filter(Boolean).join(" ") || undefined,
+  });
+  const fieldError = (name: string) =>
+    formErrors[name] ? (
+      <span id={`error-${name}`} role="alert" style={errorStyle}>
+        {formErrors[name]}
+      </span>
+    ) : null;
 
   return (
     <section
@@ -451,7 +629,11 @@ export default function TurneroOnline() {
                   key={pill.id}
                   type="button"
                   aria-pressed={modalityFilter === pill.id}
-                  onClick={() => setModalityFilter(pill.id)}
+                  onClick={() => {
+                    setModalityFilter(pill.id);
+                    setSelectedDate("");
+                    setSelectedTime("");
+                  }}
                   style={{
                     padding: "7px 16px",
                     borderRadius: "var(--radius-full)",
@@ -515,7 +697,7 @@ export default function TurneroOnline() {
         )}
 
         {/* PASO 2: DÍA Y HORARIO */}
-        {currentStep === 2 && selectedService && (
+        {currentStep === 2 && selectedService && modality && (
           <div
             className="glass-panel animate-fade-in"
             style={{
@@ -537,14 +719,15 @@ export default function TurneroOnline() {
                 {selectedService.name}
               </p>
               <button
+                type="button"
                 onClick={() => setCurrentStep(1)}
-                style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--primary-700)", textDecoration: "underline" }}
+                style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--primary-700)", textDecoration: "underline", minHeight: "44px", padding: "0 4px" }}
               >
                 Cambiar servicio
               </button>
             </div>
 
-            <p className="turnero-step-label">Día</p>
+            <p className="turnero-step-label" id="turnero-day-label">Día</p>
             <div
               style={{
                 display: "flex",
@@ -553,24 +736,29 @@ export default function TurneroOnline() {
                 marginBottom: "18px",
               }}
             >
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "var(--primary-900)" }}>
-                {monthNames[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
+              <h3 aria-live="polite" style={{ fontSize: "1.1rem", fontWeight: 600, color: "var(--primary-900)" }}>
+                {MONTH_NAMES[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
               </h3>
               <div style={{ display: "flex", gap: "6px" }}>
                 <button
+                  type="button"
                   onClick={handlePrevMonth}
+                  disabled={isCurrentMonth}
                   style={{
                     padding: "6px",
                     borderRadius: "50%",
                     border: "1px solid var(--border-medium)",
                     backgroundColor: "#ffffff",
                     color: "var(--primary-800)",
+                    opacity: isCurrentMonth ? 0.4 : 1,
+                    cursor: isCurrentMonth ? "not-allowed" : "pointer",
                   }}
                   aria-label="Mes anterior"
                 >
                   <ChevronLeft size={16} />
                 </button>
                 <button
+                  type="button"
                   onClick={handleNextMonth}
                   style={{
                     padding: "6px",
@@ -587,6 +775,7 @@ export default function TurneroOnline() {
             </div>
 
             <div
+              aria-hidden="true"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(7, 1fr)",
@@ -607,6 +796,9 @@ export default function TurneroOnline() {
             </div>
 
             <div
+              role="group"
+              aria-labelledby="turnero-day-label"
+              onKeyDown={onGridKeyDown}
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(7, 1fr)",
@@ -617,17 +809,29 @@ export default function TurneroOnline() {
               {calendarDays.map((item, idx) => {
                 if (!item) return <div key={`empty-${idx}`} />;
                 const isSelected = selectedDate === item.dateStr;
+                const isDisabled = item.reason !== null;
                 return (
                   <button
                     key={item.dateStr}
-                    disabled={item.isDisabled}
+                    type="button"
+                    ref={(el) => {
+                      dayRefs.current[item.dateStr] = el;
+                    }}
+                    tabIndex={item.dateStr === tabStop ? 0 : -1}
+                    aria-label={isDisabled ? `${longDate(item.dateStr)}, no disponible: ${item.reason}` : longDate(item.dateStr)}
+                    aria-pressed={isSelected}
+                    aria-disabled={isDisabled || undefined}
+                    title={item.reason ?? undefined}
                     onClick={() => {
+                      setFocusDate(item.dateStr);
+                      if (isDisabled) return;
                       setSelectedDate(item.dateStr);
                       setSelectedTime("");
                       setBookingError(null);
                     }}
                     style={{
                       aspectRatio: "1",
+                      minHeight: "40px",
                       borderRadius: "var(--radius-sm)",
                       display: "flex",
                       alignItems: "center",
@@ -636,20 +840,20 @@ export default function TurneroOnline() {
                       fontWeight: isSelected ? 700 : 500,
                       backgroundColor: isSelected
                         ? "var(--accent-sage)"
-                        : item.isDisabled
+                        : isDisabled
                         ? "rgba(0,0,0,0.02)"
                         : "#ffffff",
                       color: isSelected
                         ? "var(--text-dark)"
-                        : item.isDisabled
-                        ? "#cbd5e1"
+                        : isDisabled
+                        ? "#94a3b8"
                         : "var(--text-dark)",
                       border: isSelected
                         ? "2px solid var(--accent-sage)"
-                        : item.isDisabled
+                        : isDisabled
                         ? "1px dashed rgba(0,0,0,0.06)"
                         : "1px solid var(--border-light)",
-                      cursor: item.isDisabled ? "not-allowed" : "pointer",
+                      cursor: isDisabled ? "not-allowed" : "pointer",
                     }}
                   >
                     {item.dayNumber}
@@ -665,58 +869,82 @@ export default function TurneroOnline() {
                 marginBottom: "28px",
               }}
             >
-              * Horarios de atención: Lunes a Viernes. Sábados y Domingos cerrado.
+              {modality === "presencial"
+                ? `* Presencial: ${PRACTICE_LOCATIONS.filter((l) => l.weekday !== null)
+                    .map((l) => `${l.day.toLowerCase()} en ${l.name}`)
+                    .join(", ")}. Los jueves solo hay atención online. No se atiende fines de semana ni feriados.`
+                : "* Online: lunes a viernes. No se atiende fines de semana ni feriados."}
             </p>
 
-            <p className="turnero-step-label">Horario</p>
-            {selectedDate ? (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
-                  gap: "8px",
-                  marginBottom: "10px",
-                }}
-              >
-                {AVAILABLE_SLOTS.map((slot) => {
-                  const isBooked = bookedSlotsForSelectedDate.includes(slot);
-                  const isSelected = selectedTime === slot;
-                  return (
-                    <button
-                      key={slot}
-                      disabled={isBooked}
-                      onClick={() => {
-                        setSelectedTime(slot);
-                        setBookingError(null);
-                      }}
-                      style={{
-                        minHeight: "44px",
-                        padding: "8px 6px",
-                        borderRadius: "var(--radius-full)",
-                        fontSize: "0.86rem",
-                        fontWeight: isSelected ? 700 : 500,
-                        textAlign: "center",
-                        backgroundColor: isSelected
-                          ? "var(--accent-sage)"
-                          : isBooked
-                          ? "transparent"
-                          : "#ffffff",
-                        color: isBooked ? "#b3a7a3" : "var(--text-dark)",
-                        border: isSelected
-                          ? "2px solid var(--accent-sage)"
-                          : "1px solid var(--border-medium)",
-                        textDecoration: isBooked ? "line-through" : "none",
-                        cursor: isBooked ? "not-allowed" : "pointer",
-                      }}
-                    >
-                      {slot} hs
-                    </button>
-                  );
-                })}
-              </div>
+            <p className="turnero-step-label" id="turnero-time-label">Horario</p>
+            {selectedDate && daySlots ? (
+              <>
+                {venue && (
+                  <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", marginBottom: "12px" }}>
+                    {venue.online ? "💻" : "📍"} {venue.name}
+                    {venue.address ? ` · ${venue.address}` : ""}
+                  </p>
+                )}
+                {daySlots.slots.length > 0 ? (
+                  <div
+                    role="group"
+                    aria-labelledby="turnero-time-label"
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
+                      gap: "8px",
+                      marginBottom: "10px",
+                    }}
+                  >
+                    {daySlots.slots.map((slot) => {
+                      const isBooked = slot.status === "ocupado";
+                      const isSelected = selectedTime === slot.time;
+                      return (
+                        <button
+                          key={slot.time}
+                          type="button"
+                          aria-pressed={isSelected}
+                          aria-disabled={isBooked || undefined}
+                          onClick={() => {
+                            if (isBooked) return;
+                            setSelectedTime(slot.time);
+                            setBookingError(null);
+                          }}
+                          style={{
+                            minHeight: "44px",
+                            padding: "8px 6px",
+                            borderRadius: "var(--radius-full)",
+                            fontSize: "0.86rem",
+                            fontWeight: isSelected ? 700 : 500,
+                            textAlign: "center",
+                            backgroundColor: isSelected
+                              ? "var(--accent-sage)"
+                              : isBooked
+                              ? "transparent"
+                              : "#ffffff",
+                            color: isBooked ? "#8b7e7a" : "var(--text-dark)",
+                            border: isSelected
+                              ? "2px solid var(--accent-sage)"
+                              : "1px solid var(--border-medium)",
+                            textDecoration: isBooked ? "line-through" : "none",
+                            cursor: isBooked ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {slot.time} hs
+                          {isBooked && <span className="sr-only"> (ocupado)</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", marginBottom: "10px" }}>
+                    No quedan horarios ese día. Elegí otro día, por favor.
+                  </p>
+                )}
+              </>
             ) : (
               <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", marginBottom: "10px" }}>
-                👈 Seleccioná un día hábil en el calendario para ver los horarios.
+                👆 Seleccioná un día en el calendario para ver los horarios.
               </p>
             )}
             <p style={{ fontSize: "0.76rem", color: "var(--text-light)", marginBottom: "28px" }}>
@@ -725,6 +953,7 @@ export default function TurneroOnline() {
 
             <div style={{ display: "flex", gap: "10px" }}>
               <button
+                type="button"
                 onClick={() => setCurrentStep(1)}
                 className="btn-secondary"
                 style={{ padding: "12px 20px", fontSize: "0.9rem" }}
@@ -733,6 +962,7 @@ export default function TurneroOnline() {
                 <span>Volver</span>
               </button>
               <button
+                type="button"
                 onClick={handleContinueToForm}
                 disabled={!selectedDate || !selectedTime}
                 className="btn-primary"
@@ -753,7 +983,7 @@ export default function TurneroOnline() {
         )}
 
         {/* PASO 3: TUS DATOS */}
-        {currentStep === 3 && selectedService && (
+        {currentStep === 3 && selectedService && modality && (
           <div
             className="glass-panel animate-fade-in"
             style={{
@@ -775,81 +1005,160 @@ export default function TurneroOnline() {
                 {selectedService.name}
               </p>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                {new Date(selectedDate + "T12:00:00").toLocaleDateString("es-AR", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                })}{" "}
-                · {selectedTime} hs
+                {longDate(selectedDate)} · {selectedTime} hs
               </p>
+              {venue && (
+                <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                  {venue.online ? "💻" : "📍"} {venue.name}
+                  {venue.address ? ` · ${venue.address}` : ""}
+                </p>
+              )}
             </div>
 
             <form
               onSubmit={handleConfirmBooking}
+              noValidate
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
               <div>
-                <label style={labelStyle}>Nombre y apellido *</label>
+                <label
+                  htmlFor="field-isMinor"
+                  style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "0.86rem", fontWeight: 600, color: "var(--text-body)", cursor: "pointer", minHeight: "44px" }}
+                >
+                  <input
+                    id="field-isMinor"
+                    name="isMinor"
+                    type="checkbox"
+                    checked={formData.isMinor === true}
+                    onChange={(e) => setFormData({ ...formData, isMinor: e.target.checked })}
+                    style={{ width: "20px", height: "20px", flexShrink: 0, accentColor: "var(--primary-700)" }}
+                  />
+                  <span>El turno es para una persona menor de 18 años</span>
+                </label>
+              </div>
+
+              {formData.isMinor && (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "16px",
+                    padding: "14px 16px",
+                    borderRadius: "var(--radius-md)",
+                    border: "1px solid var(--primary-200)",
+                    backgroundColor: "var(--primary-50)",
+                  }}
+                >
+                  <div>
+                    <label htmlFor="field-guardianName" style={labelStyle}>
+                      Nombre y apellido del adulto responsable *
+                    </label>
+                    <input
+                      {...fieldA11y("guardianName")}
+                      type="text"
+                      autoComplete="name"
+                      aria-required="true"
+                      value={formData.guardianName ?? ""}
+                      onChange={(e) => setFormData({ ...formData, guardianName: e.target.value })}
+                      style={inputStyle(formErrors.guardianName)}
+                    />
+                    {fieldError("guardianName")}
+                  </div>
+                  <div>
+                    <label htmlFor="field-guardianDni" style={labelStyle}>
+                      DNI del adulto responsable *
+                    </label>
+                    <input
+                      {...fieldA11y("guardianDni")}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      aria-required="true"
+                      value={formData.guardianDni ?? ""}
+                      onChange={(e) => setFormData({ ...formData, guardianDni: e.target.value })}
+                      style={inputStyle(formErrors.guardianDni)}
+                    />
+                    {fieldError("guardianDni")}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="field-fullName" style={labelStyle}>
+                  {formData.isMinor ? "Nombre y apellido de la persona menor *" : "Nombre y apellido *"}
+                </label>
                 <input
+                  {...fieldA11y("fullName")}
                   type="text"
+                  autoComplete="name"
+                  aria-required="true"
                   placeholder="Ej. Juan Pérez"
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   style={inputStyle(formErrors.fullName)}
                 />
-                {formErrors.fullName && (
-                  <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.fullName}</span>
-                )}
+                {fieldError("fullName")}
               </div>
 
               <div>
-                <label style={labelStyle}>DNI o pasaporte *</label>
+                <label htmlFor="field-idNumber" style={labelStyle}>
+                  {BUSINESS.dniRequired ? "DNI o pasaporte *" : "DNI o pasaporte (opcional)"}
+                </label>
                 <input
+                  {...fieldA11y("idNumber")}
                   type="text"
+                  autoComplete="off"
+                  aria-required={BUSINESS.dniRequired ? "true" : undefined}
                   placeholder="Ej. 40.123.456"
                   value={formData.idNumber}
                   onChange={(e) => setFormData({ ...formData, idNumber: e.target.value })}
                   style={inputStyle(formErrors.idNumber)}
                 />
-                {formErrors.idNumber && (
-                  <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.idNumber}</span>
-                )}
+                {fieldError("idNumber")}
               </div>
 
               <div>
-                <label style={labelStyle}>Celular *</label>
+                <label htmlFor="field-phone" style={labelStyle}>
+                  {formData.isMinor ? "Celular del adulto responsable *" : "Celular *"}
+                </label>
                 <input
+                  {...fieldA11y("phone", true)}
                   type="tel"
+                  autoComplete="tel"
+                  aria-required="true"
                   placeholder="Ej. +54 9 291 1234567"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   style={inputStyle(formErrors.phone)}
                 />
-                {formErrors.phone && (
-                  <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.phone}</span>
-                )}
-                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", display: "block", marginTop: "4px" }}>
+                {fieldError("phone")}
+                <span id="hint-phone" style={hintStyle}>
                   📲 Virginia usará este WhatsApp para enviarte tu plan y seguimiento.
                 </span>
               </div>
 
               <div>
-                <label style={labelStyle}>Correo electrónico *</label>
+                <label htmlFor="field-email" style={labelStyle}>
+                  {formData.isMinor ? "Correo electrónico del adulto responsable *" : "Correo electrónico *"}
+                </label>
                 <input
+                  {...fieldA11y("email")}
                   type="email"
+                  autoComplete="email"
+                  aria-required="true"
                   placeholder="tunombre@ejemplo.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   style={inputStyle(formErrors.email)}
                 />
-                {formErrors.email && (
-                  <span style={{ fontSize: "0.72rem", color: "#dc2626" }}>{formErrors.email}</span>
-                )}
+                {fieldError("email")}
               </div>
 
               <div>
-                <label style={labelStyle}>Deporte / objetivo principal</label>
+                <label htmlFor="field-sportOrGoal" style={labelStyle}>Deporte / objetivo principal</label>
                 <select
+                  id="field-sportOrGoal"
+                  name="sportOrGoal"
                   value={formData.sportOrGoal}
                   onChange={(e) => setFormData({ ...formData, sportOrGoal: e.target.value })}
                   style={inputStyle()}
@@ -872,15 +1181,62 @@ export default function TurneroOnline() {
               </div>
 
               <div>
-                <label style={labelStyle}>Observaciones (opcional)</label>
+                <label htmlFor="field-notes" style={labelStyle}>Observaciones (opcional)</label>
                 <textarea
-                  rows={2}
-                  placeholder="¿Alguna alergia o información que quieras anticipar?"
+                  {...fieldA11y("notes", true)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Algo que quieras contarle a Virginia antes de la consulta (opcional)"
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   style={{ ...inputStyle(), resize: "vertical" }}
                 />
+                <span id="hint-notes" style={hintStyle}>
+                  Lo que escribas acá forma parte de tu historia clínica.
+                </span>
               </div>
+
+              {/* Consentimiento expreso (Ley 25.326): obligatorio y sin marcar de entrada */}
+              <div
+                style={{
+                  padding: "14px 16px",
+                  borderRadius: "var(--radius-md)",
+                  border: formErrors.consent ? "1.5px solid #dc2626" : "1px solid var(--border-medium)",
+                  backgroundColor: "#ffffff",
+                }}
+              >
+                <label
+                  htmlFor="field-consent"
+                  style={{ display: "flex", alignItems: "flex-start", gap: "12px", cursor: "pointer", fontSize: "0.82rem", lineHeight: 1.55, color: "var(--text-body)" }}
+                >
+                  <input
+                    {...fieldA11y("consent")}
+                    type="checkbox"
+                    checked={consent}
+                    aria-required="true"
+                    onChange={(e) => {
+                      setConsent(e.target.checked);
+                      if (e.target.checked) setFormErrors((prev) => ({ ...prev, consent: "" }));
+                    }}
+                    style={{ width: "22px", height: "22px", marginTop: "1px", flexShrink: 0, accentColor: "var(--primary-700)" }}
+                  />
+                  <span>
+                    <TextWithLink text={formData.isMinor ? CONSENT_TEXT_MINOR : CONSENT_TEXT} />
+                  </span>
+                </label>
+                {fieldError("consent")}
+              </div>
+
+              {turnstileSiteKey && (
+                <div>
+                  <div ref={turnstileBox} />
+                  {turnstileFailed && (
+                    <span role="alert" style={errorStyle}>
+                      No pudimos cargar la verificación anti-spam. Recargá la página o escribinos por WhatsApp.
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
                 <button
@@ -894,15 +1250,15 @@ export default function TurneroOnline() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !consent || (Boolean(turnstileSiteKey) && !turnstileToken)}
                   className="btn-primary"
                   style={{
                     flex: 1,
                     padding: "13px 20px",
                     fontSize: "0.95rem",
                     justifyContent: "center",
-                    opacity: isSubmitting ? 0.8 : 1,
-                    cursor: isSubmitting ? "not-allowed" : "pointer",
+                    opacity: isSubmitting || !consent || (Boolean(turnstileSiteKey) && !turnstileToken) ? 0.55 : 1,
+                    cursor: isSubmitting || !consent || (Boolean(turnstileSiteKey) && !turnstileToken) ? "not-allowed" : "pointer",
                   }}
                 >
                   {isSubmitting ? (
@@ -916,7 +1272,11 @@ export default function TurneroOnline() {
                 </button>
               </div>
               <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", textAlign: "center" }}>
-                Para cancelar o reprogramar, escribile a Virginia por WhatsApp con al menos 24 h de anticipación.
+                Para cancelar o reprogramar, escribile a Virginia por WhatsApp con al menos {BUSINESS.cancellationHours} h de anticipación.
+              </p>
+              {/* REVISIÓN LEGAL: aviso informativo (texto de la auditoría), ver src/config/legal.ts */}
+              <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+                <InfoNotice />
               </p>
             </form>
           </div>
@@ -974,10 +1334,7 @@ export default function TurneroOnline() {
                 {createdAppointment.patient.fullName}, tu turno de{" "}
                 <strong>{createdAppointment.serviceName}</strong> quedó
                 confirmado para el{" "}
-                {new Date(createdAppointment.date + "T12:00:00").toLocaleDateString(
-                  "es-AR",
-                  { weekday: "long", day: "numeric", month: "long" }
-                )}{" "}
+                {longDate(createdAppointment.date)}{" "}
                 a las {createdAppointment.time} hs.
               </p>
 
@@ -988,9 +1345,10 @@ export default function TurneroOnline() {
                   marginBottom: "22px",
                 }}
               >
-                {createdAppointment.modality === "presencial"
-                  ? `📍 ${NUTRITIONIST_INFO.address}`
-                  : "💻 Modalidad online (videollamada)"}
+                {(() => {
+                  const v = venueFor(createdAppointment.date, createdAppointment.modality);
+                  return v.online ? `💻 ${v.name}` : `📍 ${v.name} · ${v.address}`;
+                })()}
               </p>
 
               <p

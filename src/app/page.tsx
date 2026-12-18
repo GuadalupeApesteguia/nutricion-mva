@@ -6,6 +6,9 @@ import Logo from "@/components/Logo";
 import RecipeCard from "@/components/RecipeCard";
 import InstagramIcon from "@/components/InstagramIcon";
 import TurneroOnline from "@/components/BookingFlow/TurneroOnline";
+import SiteFooter from "@/components/SiteFooter";
+import { BUSINESS } from "@/config/business";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { FAQS, NUTRITIONIST_INFO, PRACTICE_LOCATIONS, SERVICES } from "@/data/services";
 
 const TINTS = ["#f8e9e8", "#eaf5e5", "#f3ece1", "#f8e9e8"];
@@ -91,7 +94,7 @@ export default function Home() {
 
       {/* ---------- Turnero (funcional) ---------- */}
       <div className={`${s.turnero} ${t.turnero}`}>
-        <TurneroOnline />
+        <TurneroOnline turnstileSiteKey={turnstileSiteKey()} />
       </div>
 
       {/* ---------- Sobre mí ---------- */}
@@ -116,7 +119,7 @@ export default function Home() {
             </p>
             <ul className={s.creds}>
               {NUTRITIONIST_INFO.credentials.map((c) => (
-                <li key={c}>{c}</li>
+                <li key={c}>{c === BUSINESS.degree && BUSINESS.matricula ? `${c} · ${BUSINESS.matricula}` : c}</li>
               ))}
             </ul>
           </div>
@@ -203,34 +206,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className={s.footer}>
-        <div className={s.footerGrid}>
-          <div>
-            <span className={s.footerLogo}>mva</span>
-            <p className={s.footerWord}>NUTRICIÓN</p>
-          </div>
-          <div>
-            <p className={s.footerHead}>CONSULTORIO</p>
-            <p>{NUTRITIONIST_INFO.address}</p>
-            <p>Lunes a viernes, con turno</p>
-          </div>
-          <div>
-            <p className={s.footerHead}>CONTACTO</p>
-            <a href={NUTRITIONIST_INFO.instagramUrl} target="_blank" rel="noopener noreferrer" className={s.footerIg}>
-              <InstagramIcon size={16} /> {NUTRITIONIST_INFO.handle}
-            </a>
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer">
-              WhatsApp {NUTRITIONIST_INFO.whatsappDisplay}
-            </a>
-            <a href={`mailto:${NUTRITIONIST_INFO.email}`}>{NUTRITIONIST_INFO.email}</a>
-          </div>
-        </div>
-        <p className={s.copy}>
-          © 2026 {NUTRITIONIST_INFO.name} ·{" "}
-          <Link href="/privacidad" className={s.legal}>Privacidad</Link> ·{" "}
-          <Link href="/condiciones" className={s.legal}>Condiciones</Link>
-        </p>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

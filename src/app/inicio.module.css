@@ -582,6 +582,38 @@
   color: #b8aaa6 !important;
 }
 
+.copyLine,
+.aaipLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  margin: 0;
+}
+
+.footerId {
+  margin-top: 14px !important;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b8aaa6 !important;
+}
+
+/* Enlaces del pie: área táctil mínima de 44×44 px sin cambiar cómo se ven */
+.footerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footerLink:hover {
+  color: #fff;
+}
+
 /* ---------- Celular ---------- */
 @media (max-width: 760px) {
   .wrap,
