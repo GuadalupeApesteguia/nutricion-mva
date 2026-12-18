@@ -3,6 +3,7 @@ import s from "@/app/inicio.module.css";
 import InstagramIcon from "@/components/InstagramIcon";
 import { BUSINESS } from "@/config/business";
 import { AAIP_FOOTER_LINE } from "@/config/legal";
+import ArrepentimientoLink from "@/components/ArrepentimientoLink";
 import { NUTRITIONIST_INFO, PRACTICE_LOCATIONS } from "@/data/services";
 
 const whatsapp = `https://wa.me/${NUTRITIONIST_INFO.whatsappNumber}`;
@@ -65,6 +66,7 @@ export default function SiteFooter() {
           <Link href="/condiciones" className={s.footerLink}>
             Condiciones
           </Link>
+          <ArrepentimientoLink className={s.footerLink} />
         </p>
         <p className={s.aaipLine}>
           <Link href="/privacidad#tus-derechos" className={s.footerLink}>

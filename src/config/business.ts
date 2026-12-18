@@ -39,7 +39,7 @@ export interface Business {
   onlinePaymentsEnabled: boolean;
   /** Anticipación mínima para reservar un turno de hoy, en minutos. */
   minLeadMinutes: number;
-  /** Países donde se procesan los datos (transferencia internacional). [COMPLETAR] la región real de Supabase. */
+  /** Proveedores que procesan datos fuera de la Argentina (transferencia internacional). */
   dataProcessors: { name: string; purpose: string; country: string }[];
 }
 
@@ -65,7 +65,8 @@ export const BUSINESS: Business = {
   onlinePaymentsEnabled: false,
   minLeadMinutes: 120,
   dataProcessors: [
-    { name: "Supabase", purpose: "base de datos y acceso con Google", country: "Estados Unidos [COMPLETAR región del proyecto]" },
+    // COMPLETAR: confirmar la región real del proyecto de Supabase (Settings → General) y, si no es EE. UU., cambiarla acá.
+    { name: "Supabase", purpose: "base de datos y acceso con Google", country: "Estados Unidos" },
     { name: "Vercel", purpose: "alojamiento de la web", country: "Estados Unidos y Brasil" },
     { name: "Google", purpose: "ingreso con tu cuenta de Google y asistente Kiwi (Gemini)", country: "Estados Unidos" },
     { name: "Resend", purpose: "envío de correos de confirmación", country: "Estados Unidos" },

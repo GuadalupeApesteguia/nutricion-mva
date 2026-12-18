@@ -50,6 +50,17 @@ export const DATA_REQUEST_DEADLINES =
 export const RETENTION_TEXT =
   "Las mediciones, la anamnesis y las notas de consulta forman parte de tu historia clínica y, por la Ley 26.529, se conservan como mínimo 10 años desde la última actualización. Por eso, aunque pidas la baja, esos registros se conservan bloqueados y solo se usan para cumplir esa obligación. Los demás datos se borran cuando lo pidas.";
 
+const MONTHS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** "2026-12-18" → "18 de diciembre de 2026" (la fecha de la política es su versión). */
+export function policyDateLabel(version: string = BUSINESS.privacyPolicyVersion): string {
+  const [y, m, d] = version.split("-").map(Number);
+  return `${d} de ${MONTHS[m - 1]} de ${y}`;
+}
+
 /** Divide un texto con un enlace [texto](/ruta) en partes, para pintar el enlace sin usar HTML. */
 export function splitLink(text: string): { before: string; label: string; href: string; after: string } | null {
   const m = text.match(/^([\s\S]*?)\[([^\]]+)\]\(([^)]+)\)([\s\S]*)$/);
