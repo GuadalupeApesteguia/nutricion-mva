@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import type { Appointment, Modality, PatientData } from "@/types/booking";
-import { AVAILABLE_SLOTS, SERVICES } from "@/data/services";
+import type { Appointment } from "@/types/booking";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { SLOT_TAKEN, newAppointmentId, toInsert, todayInArgentina } from "@/lib/turnos";
+import { SLOT_TAKEN, toInsert, todayInArgentina } from "@/lib/turnos";
+import { isValidDateString } from "@/lib/availability";
+import { validateBooking } from "@/lib/booking-validation";
+import { consentHash } from "@/lib/consent";
+import { allow, clientIp } from "@/lib/rate-limit";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { BUSINESS } from "@/config/business";
 import {
   generatePatientConfirmationEmail,
   generateNutritionistAlertEmail,
@@ -14,92 +19,115 @@ import {
 const NOT_SAVED =
   "No pudimos guardar tu turno. Probá de nuevo en unos minutos o escribinos por WhatsApp.";
 
-/** Horarios ocupados desde hoy, sin ningún dato de los pacientes. */
-export async function GET() {
-  if (!isSupabaseConfigured) return NextResponse.json({ busy: [] });
+const HOUR = 60 * 60 * 1000;
+const MAX_BODY_BYTES = 8 * 1024;
 
-  const { data, error } = await createAnonClient()
+/**
+ * Horarios ocupados y días bloqueados desde hoy, sin ningún dato de los pacientes.
+ * Es público a propósito (el turnero lo necesita) y por eso solo devuelve fecha y hora.
+ */
+export async function GET() {
+  if (!isSupabaseConfigured) return NextResponse.json({ busy: [], blocked: [] });
+
+  const supabase = createAnonClient();
+  const today = todayInArgentina();
+
+  const { data, error } = await supabase
     .from("appointments")
     .select("appointment_date, appointment_time")
-    .gte("appointment_date", todayInArgentina());
+    .gte("appointment_date", today);
 
   if (error) {
     console.error("[turnos] horarios ocupados:", error.message);
     return NextResponse.json({ error: "No disponible" }, { status: 503 });
   }
+
+  // Días sin atención cargados por la licenciada. Si la tabla todavía no existe
+  // (migración sin aplicar) seguimos sin bloqueos en vez de romper el turnero.
+  const { data: blocked, error: blockedError } = await supabase
+    .from("blocked_dates")
+    .select("date, reason")
+    .gte("date", today);
+  if (blockedError) console.warn("[turnos] días bloqueados:", blockedError.message);
+
   return NextResponse.json({
     busy: data.map((r) => ({ date: r.appointment_date, time: r.appointment_time.slice(0, 5) })),
+    blocked: (blocked ?? []).map((b) => ({ date: b.date, reason: b.reason })),
   });
 }
 
-/** Arma el turno con los datos del formulario, o null si algo no es válido. */
-function parseBooking(body: {
-  serviceId?: string;
-  modality?: Modality;
-  date?: string;
-  time?: string;
-  patient?: Partial<PatientData>;
-}): Appointment | null {
-  const service = SERVICES.find((s) => s.id === body?.serviceId);
-  const { modality, date, time, patient } = body ?? {};
-  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-
-  if (
-    !service ||
-    !modality ||
-    !service.modalities.includes(modality) ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(text(date)) ||
-    !AVAILABLE_SLOTS.includes(text(time)) ||
-    !text(patient?.fullName) ||
-    !text(patient?.phone) ||
-    !text(patient?.email).includes("@")
-  ) {
-    return null;
-  }
-
-  return {
-    id: newAppointmentId(),
-    createdAt: new Date().toISOString(),
-    serviceId: service.id,
-    serviceName: service.name,
-    modality,
-    date: text(date),
-    time: text(time),
-    status: "confirmado",
-    patient: {
-      fullName: text(patient?.fullName),
-      phone: text(patient?.phone),
-      email: text(patient?.email),
-      idNumber: text(patient?.idNumber),
-      sportOrGoal: text(patient?.sportOrGoal),
-      notes: text(patient?.notes),
-    },
-  };
-}
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
-  const appointment = parseBooking(await request.json().catch(() => null));
-  if (!appointment) {
-    return NextResponse.json(
-      { error: "Faltan datos del turno o hay alguno incorrecto." },
-      { status: 400 }
-    );
-  }
-  if (!isSupabaseConfigured) {
-    return NextResponse.json({ error: NOT_SAVED }, { status: 503 });
+  const ip = clientIp(request);
+
+  // Un pedido normal pesa unos cientos de bytes; más que eso no es un formulario.
+  const length = Number(request.headers.get("content-length") ?? 0);
+  if (length > MAX_BODY_BYTES) return fail("El pedido es demasiado grande.", 413);
+
+  const body: unknown = await request.json().catch(() => null);
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+
+  // 1) Freno por IP (barato, antes de gastar nada más)
+  if (!allow(`turnos:ip:${ip}`, 12, HOUR)) {
+    return fail("Hiciste muchos intentos seguidos. Probá de nuevo en un rato o escribinos por WhatsApp.", 429);
   }
 
-  // Primero se guarda el turno; los correos salen solo si quedó guardado.
-  const { error } = await createAnonClient().from("appointments").insert(toInsert(appointment));
+  // 2) Captcha (se desactiva solo si no hay claves configuradas)
+  if (!(await verifyTurnstile(raw.turnstileToken, ip))) {
+    return fail("No pudimos verificar que sos una persona. Recargá la página e intentá de nuevo.", 400);
+  }
+
+  // 3) Freno por mail
+  const email =
+    typeof (raw.patient as { email?: unknown } | undefined)?.email === "string"
+      ? (raw.patient as { email: string }).email.trim().toLowerCase()
+      : "";
+  if (email && !allow(`turnos:mail:${email}`, 5, HOUR)) {
+    return fail("Ya hiciste varios pedidos con ese correo. Probá de nuevo en un rato o escribinos por WhatsApp.", 429);
+  }
+
+  if (!isSupabaseConfigured) return fail(NOT_SAVED, 503);
+
+  // 4) Disponibilidad real: horarios ocupados y días bloqueados de esa fecha
+  const supabase = createAnonClient();
+  const date = typeof raw.date === "string" ? raw.date.trim() : "";
+  let busy: { date: string; time: string }[] = [];
+  let blockedDates: string[] = [];
+  if (isValidDateString(date)) {
+    const [{ data: taken, error: takenError }, { data: blocked, error: blockedError }] = await Promise.all([
+      supabase.from("appointments").select("appointment_date, appointment_time").eq("appointment_date", date),
+      supabase.from("blocked_dates").select("date").eq("date", date),
+    ]);
+    if (takenError) {
+      console.error("[turnos] horarios ocupados:", takenError.message);
+      return fail(NOT_SAVED, 503);
+    }
+    if (blockedError) console.warn("[turnos] días bloqueados:", blockedError.message);
+    busy = (taken ?? []).map((r) => ({ date: r.appointment_date, time: r.appointment_time.slice(0, 5) }));
+    blockedDates = (blocked ?? []).map((b) => b.date);
+  }
+
+  // 5) Validación completa (consentimiento, menores, día, sede, horario, duración)
+  const result = validateBooking(raw, { now: new Date(), busy, blockedDates });
+  if (!result.ok) return fail(result.error, result.status);
+  const { appointment } = result;
+
+  // 6) Turno + consentimiento en una sola transacción (función book_appointment)
+  const payload = toInsert(appointment);
+  const { error } = await supabase.rpc("book_appointment", {
+    p_appointment: payload,
+    p_consent: {
+      policy_version: BUSINESS.privacyPolicyVersion,
+      consent_text_hash: consentHash("booking", appointment.patient.isMinor === true),
+    },
+  });
   if (error?.code === SLOT_TAKEN) {
-    return NextResponse.json(
-      { error: "Ese horario se acaba de ocupar. Elegí otro, por favor." },
-      { status: 409 }
-    );
+    return fail("Ese horario se acaba de ocupar. Elegí otro, por favor.", 409);
   }
   if (error) {
-    console.error("[turnos] guardar:", error.message);
-    return NextResponse.json({ error: NOT_SAVED }, { status: 503 });
+    console.error("[turnos] guardar:", error.code, error.message);
+    return fail(NOT_SAVED, 503);
   }
 
   return NextResponse.json({ appointment, email: await sendEmails(appointment) });
@@ -168,9 +196,8 @@ async function sendEmails(appointment: Appointment): Promise<"enviado" | "simula
 
     // 3. Optional: Schedule 1-hour before reminder if within Resend's 72h window
     try {
-      const [year, month, day] = appointment.date.split("-").map(Number);
-      const [hour, minute] = appointment.time.split(":").map(Number);
-      const appointmentDate = new Date(year, month - 1, day, hour, minute);
+      // Hora de Argentina (UTC-3 todo el año), no la del servidor
+      const appointmentDate = new Date(`${appointment.date}T${appointment.time}:00-03:00`);
       const reminderTime = new Date(appointmentDate.getTime() - 60 * 60 * 1000);
       const now = new Date();
       const maxResendScheduledTime = new Date(now.getTime() + 72 * 60 * 60 * 1000);

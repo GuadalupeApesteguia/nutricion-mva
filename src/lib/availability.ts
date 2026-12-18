@@ -176,3 +176,16 @@ export function isSlotBookable(
   if (!slot) return "no-disponible";
   return slot.status === "ocupado" ? "ocupado" : "ok";
 }
+
+/** Dónde se atiende ese día, para mostrar en el resumen, los mails y el calendario del paciente. */
+export function venueFor(
+  date: string,
+  modality: Modality
+): { name: string; address: string | null; online: boolean; mapsUrl: string | null } {
+  if (modality === "online") {
+    return { name: "Online por Google Meet", address: null, online: true, mapsUrl: null };
+  }
+  const loc = locationForDate(date);
+  if (!loc) return { name: "Consultorio", address: null, online: false, mapsUrl: null };
+  return { name: loc.name, address: `${loc.address}, ${loc.city}`, online: false, mapsUrl: loc.mapsUrl ?? null };
+}

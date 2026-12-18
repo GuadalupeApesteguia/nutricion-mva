@@ -1,6 +1,23 @@
 import { Appointment } from "@/types/booking";
 import { NUTRITIONIST_INFO } from "@/data/services";
 import { createGoogleCalendarUrl } from "@/utils/storage";
+import { venueFor } from "@/lib/availability";
+
+/** Todo lo que escribe el paciente se escapa: un nombre con HTML no tiene que armar un mail raro. */
+function esc(value: string | undefined): string {
+  return (value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Sede y dirección del turno, ya lista para pegar en el HTML del mail. */
+function venueHtml(appointment: Appointment): string {
+  const v = venueFor(appointment.date, appointment.modality);
+  return v.address ? `${v.name} — ${v.address}` : v.name;
+}
 
 export function generatePatientConfirmationEmail(appointment: Appointment): string {
   const isPresencial = appointment.modality === "presencial";
@@ -67,7 +84,7 @@ export function generatePatientConfirmationEmail(appointment: Appointment): stri
           <tr>
             <td style="padding: 32px 30px;">
               <h2 style="margin: 0 0 12px 0; color: #1e1a24; font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 400;">
-                ¡Hola ${appointment.patient.fullName}! 👋
+                ¡Hola ${esc(appointment.patient.fullName)}! 👋
               </h2>
               <p style="margin: 0 0 16px 0; color: #3a3442; font-size: 15px; line-height: 1.5;">
                 Tu turno ha quedado <strong style="color: #c06f8c;">confirmado con éxito</strong>. Ya está reservado tu lugar en la agenda de Virginia.
@@ -76,7 +93,7 @@ export function generatePatientConfirmationEmail(appointment: Appointment): stri
               <!-- WhatsApp Plan Notice -->
               <div style="background-color: #fff7fa; border: 1px solid #fadde7; border-radius: 8px; padding: 12px 16px; margin-bottom: 24px;">
                 <p style="margin: 0; color: #c06f8c; font-size: 13.5px; line-height: 1.5;">
-                  💬 <strong>Envío del plan nutricional:</strong> Virginia se contactará a tu WhatsApp (<strong>${appointment.patient.phone}</strong>) para enviarte tu plan personalizado y realizar el seguimiento.
+                  💬 <strong>Envío del plan nutricional:</strong> Virginia se contactará a tu WhatsApp (<strong>${esc(appointment.patient.phone)}</strong>) para enviarte tu plan personalizado y realizar el seguimiento.
                 </p>
               </div>
 
@@ -96,7 +113,7 @@ export function generatePatientConfirmationEmail(appointment: Appointment): stri
                       <tr>
                         <td style="color: #6b6475; font-size: 13px; font-weight: 600; text-transform: uppercase;">Modalidad:</td>
                         <td style="color: ${isPresencial ? "#c06f8c" : "#2f7fa8"}; font-size: 14px; font-weight: 700;">
-                          ${isPresencial ? "📍 Presencial (Bahía Blanca)" : "💻 Online (Videollamada)"}
+                          ${isPresencial ? "📍 Presencial" : "💻 Online (Google Meet)"}
                         </td>
                       </tr>
                       <tr>
@@ -107,12 +124,10 @@ export function generatePatientConfirmationEmail(appointment: Appointment): stri
                         <td style="color: #6b6475; font-size: 13px; font-weight: 600; text-transform: uppercase;">Horario:</td>
                         <td style="color: #c06f8c; font-size: 15px; font-weight: 800;">${appointment.time} hs</td>
                       </tr>
-                      ${isPresencial ? `
                       <tr>
-                        <td style="color: #6b6475; font-size: 13px; font-weight: 600; text-transform: uppercase;">Ubicación:</td>
-                        <td style="color: #3a3442; font-size: 13px;">${NUTRITIONIST_INFO.address}</td>
+                        <td style="color: #6b6475; font-size: 13px; font-weight: 600; text-transform: uppercase;">${isPresencial ? "Sede:" : "Lugar:"}</td>
+                        <td style="color: #3a3442; font-size: 13px;">${venueHtml(appointment)}</td>
                       </tr>
-                      ` : ""}
                     </table>
                   </td>
                 </tr>
@@ -185,7 +200,7 @@ export function generateNutritionistAlertEmail(appointment: Appointment): string
                 ✅ Turno Confirmado por Web
               </span>
               <h1 style="margin: 0; color: #1e1a24; font-family: 'Fraunces', Georgia, serif; font-size: 24px; font-weight: 400;">
-                Turno Confirmado: ${appointment.patient.fullName}
+                Turno Confirmado: ${esc(appointment.patient.fullName)}
               </h1>
               <p style="margin: 6px 0 0 0; color: #9c5670; font-size: 14px;">
                 ${appointment.date} a las ${appointment.time} hs (${isPresencial ? "Presencial" : "Online"})
@@ -204,33 +219,41 @@ export function generateNutritionistAlertEmail(appointment: Appointment): string
               <table width="100%" border="0" cellspacing="0" cellpadding="6" style="margin-bottom: 20px; font-size: 14px;">
                 <tr>
                   <td width="35%" style="color: #6b6475; font-weight: 600;">Nombre Completo:</td>
-                  <td style="color: #1e1a24; font-weight: 700;">${appointment.patient.fullName}</td>
+                  <td style="color: #1e1a24; font-weight: 700;">${esc(appointment.patient.fullName)}</td>
                 </tr>
+                ${appointment.patient.idNumber ? `
                 <tr>
                   <td style="color: #6b6475; font-weight: 600;">DNI / Pasaporte:</td>
-                  <td style="color: #1e1a24;">${appointment.patient.idNumber}</td>
-                </tr>
+                  <td style="color: #1e1a24;">${esc(appointment.patient.idNumber)}</td>
+                </tr>` : ""}
+                ${appointment.patient.isMinor ? `
+                <tr>
+                  <td style="color: #6b6475; font-weight: 600;">Turno de menor de 18 años:</td>
+                  <td style="color: #b45309; font-weight: 700;">
+                    Adulto responsable: ${esc(appointment.patient.guardianName)} (DNI ${esc(appointment.patient.guardianDni)})
+                  </td>
+                </tr>` : ""}
                 <tr>
                   <td style="color: #6b6475; font-weight: 600;">Teléfono / WhatsApp:</td>
                   <td style="color: #1e1a24;">
                     <a href="https://wa.me/${patientPhoneClean}" style="color: #c06f8c; font-weight: 700; text-decoration: none;">
-                      ${appointment.patient.phone} 💬 (Abrir chat)
+                      ${esc(appointment.patient.phone)} 💬 (Abrir chat)
                     </a>
                   </td>
                 </tr>
                 <tr>
                   <td style="color: #6b6475; font-weight: 600;">Correo Electrónico:</td>
-                  <td style="color: #1e1a24;">${appointment.patient.email}</td>
+                  <td style="color: #1e1a24;">${esc(appointment.patient.email)}</td>
                 </tr>
                 <tr>
                   <td style="color: #6b6475; font-weight: 600;">Deporte / Meta:</td>
-                  <td style="color: #1e1a24; font-weight: 600;">${appointment.patient.sportOrGoal}</td>
+                  <td style="color: #1e1a24; font-weight: 600;">${esc(appointment.patient.sportOrGoal)}</td>
                 </tr>
                 ${appointment.patient.notes ? `
                 <tr>
                   <td style="color: #6b6475; font-weight: 600; vertical-align: top;">Notas del Paciente:</td>
                   <td style="color: #3a3442; background-color: #fbf8fa; padding: 8px; border-radius: 6px; font-style: italic;">
-                    "${appointment.patient.notes}"
+                    "${esc(appointment.patient.notes)}"
                   </td>
                 </tr>
                 ` : ""}
@@ -249,7 +272,7 @@ export function generateNutritionistAlertEmail(appointment: Appointment): string
                 <tr>
                   <td style="color: #6b6475; font-weight: 600;">Modalidad:</td>
                   <td style="color: ${isPresencial ? "#c06f8c" : "#2f7fa8"}; font-weight: 700;">
-                    ${isPresencial ? "Presencial (Paraguay 316 PB)" : "Online (Google Meet)"}
+                    ${isPresencial ? "Presencial" : "Online (Google Meet)"} · ${venueHtml(appointment)}
                   </td>
                 </tr>
                 <tr>
@@ -267,7 +290,7 @@ export function generateNutritionistAlertEmail(appointment: Appointment): string
                 <tr>
                   <td align="center">
                     <a href="https://wa.me/${patientPhoneClean}" target="_blank" style="display: inline-block; background-color: #b9e0f4; color: #1e1a24; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-weight: 600; font-size: 14px;">
-                      💬 Enviar WhatsApp a ${appointment.patient.fullName}
+                      💬 Enviar WhatsApp a ${esc(appointment.patient.fullName)}
                     </a>
                   </td>
                 </tr>
@@ -322,7 +345,7 @@ export function generateReminderEmail(appointment: Appointment): string {
           <tr>
             <td style="padding: 28px 30px;">
               <h2 style="margin: 0 0 10px 0; color: #1e1a24; font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 400;">
-                ¡Hola ${appointment.patient.fullName}!
+                ¡Hola ${esc(appointment.patient.fullName)}!
               </h2>
               <p style="margin: 0 0 20px 0; color: #3a3442; font-size: 14.5px; line-height: 1.5;">
                 Te recordamos que hoy tenés tu turno con la <strong>Lic. Virginia Apesteguia</strong> a las <strong>${appointment.time} hs</strong>.
@@ -330,7 +353,7 @@ export function generateReminderEmail(appointment: Appointment): string {
 
               <div style="background-color: #fbf8fa; border-radius: 8px; border: 1px solid #dcecf5; padding: 16px; margin-bottom: 20px; font-size: 14px;">
                 <p style="margin: 0 0 6px 0;"><strong>Servicio:</strong> ${appointment.serviceName}</p>
-                <p style="margin: 0 0 6px 0;"><strong>Modalidad:</strong> ${isPresencial ? "📍 Presencial (Paraguay 316 PB, Bahía Blanca)" : "💻 Online (Videollamada)"}</p>
+                <p style="margin: 0 0 6px 0;"><strong>Modalidad:</strong> ${isPresencial ? "📍" : "💻"} ${venueHtml(appointment)}</p>
                 <p style="margin: 0;"><strong>Horario:</strong> ${appointment.time} hs</p>
               </div>
 
