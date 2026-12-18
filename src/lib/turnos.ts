@@ -18,10 +18,7 @@ export interface AppointmentRow {
   notes: string;
 }
 
-export interface BusySlot {
-  date: string;
-  time: string;
-}
+export type { BusySlot } from "./availability";
 
 // Código de Postgres cuando el horario ya está ocupado
 export const SLOT_TAKEN = "23505";

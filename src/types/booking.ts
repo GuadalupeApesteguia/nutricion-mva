@@ -5,6 +5,8 @@ export interface Service {
   name: string;
   subtitle: string;
   duration: string;
+  /** Duración en minutos: define hasta qué hora se puede empezar cada turno. */
+  durationMinutes: number;
   modalities: Modality[];
   badge?: string;
   price?: string;
@@ -18,10 +20,14 @@ export interface PatientData {
   fullName: string;
   phone: string;
   email: string;
-  idNumber: string; // DNI o Pasaporte
+  idNumber: string; // DNI o Pasaporte (opcional si BUSINESS.dniRequired es false)
   age?: string;
   sportOrGoal: string;
   notes?: string;
+  /** Turno para una persona menor de 18 años: lo gestiona un adulto responsable. */
+  isMinor?: boolean;
+  guardianName?: string;
+  guardianDni?: string;
 }
 
 export interface Appointment {

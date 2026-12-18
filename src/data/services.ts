@@ -1,4 +1,5 @@
-import { Service } from "@/types/booking";
+import type { Service } from "@/types/booking";
+import { BUSINESS } from "@/config/business";
 
 export interface PracticeLocation {
   id: string;
@@ -11,6 +12,11 @@ export interface PracticeLocation {
   address: string;
   city: string;
   hours: string;
+  /** Día de la semana (1 = lunes … 5 = viernes) en que atiende esta sede; null si no es una sede fija (online). */
+  weekday: number | null;
+  /** Horario de atención, "HH:mm". Define qué turnos se pueden ofrecer según su duración. */
+  opens: string;
+  closes: string;
   description: string;
   highlights: string[];
   image: string;
@@ -19,21 +25,22 @@ export interface PracticeLocation {
 }
 
 export const NUTRITIONIST_INFO = {
-  name: "Lic. Virginia Apesteguia",
-  role: "Licenciada en Nutrición",
-  specialty: "Especialista en Nutrición Deportiva & Composición Corporal",
+  name: BUSINESS.professionalName,
+  role: BUSINESS.degree,
   isakLevel: "Antropometrista Certificada ISAK Nivel II",
-  handle: "@nutricion.mva",
-  instagramUrl: "https://www.instagram.com/nutricion.mva/",
-  whatsappNumber: "5492915346270",
-  whatsappDisplay: "+54 9 291 534-6270",
-  email: "nutricion.mva@gmail.com",
-  address: "Paraguay 316, Planta Baja, Bahía Blanca, Buenos Aires",
+  handle: BUSINESS.instagramHandle,
+  instagramUrl: BUSINESS.instagramUrl,
+  whatsappNumber: BUSINESS.whatsapp,
+  whatsappDisplay: BUSINESS.whatsappDisplay,
+  email: BUSINESS.email,
+  address: BUSINESS.legalAddress,
   locationName: "Ventaja Deportiva - Sede Paraguay",
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=Paraguay+316,+Bahía+Blanca,+Argentina",
+  matricula: BUSINESS.matricula,
+  // Solo títulos reconocidos por el Colegio: el de posgrado sale de BUSINESS.postgraduateTitle y se oculta si es null.
   credentials: [
-    "Licenciada en Nutrición",
-    "Especialista en Nutrición Deportiva de Alto Rendimiento",
+    BUSINESS.degree,
+    ...(BUSINESS.postgraduateTitle ? [BUSINESS.postgraduateTitle] : []),
     "Antropometrista Internacional ISAK II",
     "Docente y capacitadora en hábitos saludables",
   ],
@@ -52,6 +59,9 @@ export const PRACTICE_LOCATIONS: PracticeLocation[] = [
     address: "Paraguay 316, Planta Baja",
     city: "Bahía Blanca, Buenos Aires",
     hours: "08:30 a 19:30 hs",
+    weekday: 1,
+    opens: "08:30",
+    closes: "19:30",
     description:
       "Consultorio principal equipado con instrumental estandarizado para mediciones antropométricas ISAK II y anamnesis integral de rendimiento.",
     highlights: [
@@ -77,6 +87,9 @@ export const PRACTICE_LOCATIONS: PracticeLocation[] = [
     address: "Calle Lavalle (Zona Macrocentro)",
     city: "Bahía Blanca, Buenos Aires",
     hours: "09:00 a 19:00 hs",
+    weekday: 2,
+    opens: "09:00",
+    closes: "19:00",
     description:
       "Espacio dedicado al cambio de hábitos alimentarios, recomposición corporal saludable, descenso de masa grasa y controles periódicos.",
     highlights: [
@@ -103,6 +116,9 @@ export const PRACTICE_LOCATIONS: PracticeLocation[] = [
     address: "Predio Deportivo Club Pacífico (Terrada / Charlone)",
     city: "Bahía Blanca, Buenos Aires",
     hours: "14:00 a 20:00 hs",
+    weekday: 3,
+    opens: "14:00",
+    closes: "20:00",
     description:
       "Atención enfocada en deportistas de fútbol y deportes de equipo: optimización energética para 90 minutos, recuperación post-partido e hidratación.",
     highlights: [
@@ -129,6 +145,9 @@ export const PRACTICE_LOCATIONS: PracticeLocation[] = [
     address: "Gimnasio Dubie (Instalaciones de Fitness & Fuerza)",
     city: "Bahía Blanca, Buenos Aires",
     hours: "09:00 a 18:30 hs",
+    weekday: 5,
+    opens: "09:00",
+    closes: "18:30",
     description:
       "Nutrición orientada al entrenamiento con sobrecarga, hipertrofia muscular, crossfit y rendimiento estético y de fuerza.",
     highlights: [
@@ -155,6 +174,9 @@ export const PRACTICE_LOCATIONS: PracticeLocation[] = [
     address: "Desde la comodidad de tu casa",
     city: "Disponible en Argentina & Exterior",
     hours: "Horarios coordinables",
+    weekday: null,
+    opens: "08:30",
+    closes: "20:00",
     description:
       "La misma profundidad, compromiso y calidez que en la consulta presencial, estés en la ciudad en la que estés.",
     highlights: [
@@ -176,6 +198,7 @@ export const SERVICES: Service[] = [
     name: "Primera Consulta + Antropometría ISAK II",
     subtitle: "Evaluación integral para deportistas y personas activas",
     duration: "60 min",
+    durationMinutes: 60,
     modalities: ["presencial"],
     badge: "Más Solicitado",
     description:
@@ -200,6 +223,7 @@ export const SERVICES: Service[] = [
     name: "Consulta Nutricional Online",
     subtitle: "Asesoramiento personalizado estés donde estés",
     duration: "45 min",
+    durationMinutes: 45,
     modalities: ["online"],
     badge: "Todo el País & Exterior",
     description:
@@ -223,6 +247,7 @@ export const SERVICES: Service[] = [
     name: "Control y Seguimiento Nutricional",
     subtitle: "Evolución, re-evaluación y ajustes del plan",
     duration: "40 min",
+    durationMinutes: 40,
     modalities: ["presencial", "online"],
     description:
       "Para pacientes que ya realizaron su primera consulta y desean evaluar progresos, comparar métricas corporales y ajustar calorías o macronutrientes según sus nuevas metas.",
@@ -239,6 +264,7 @@ export const SERVICES: Service[] = [
     name: "Medición Antropométrica ISAK II Exclusiva",
     subtitle: "Fraccionamiento corporal para atletas y entrenadores",
     duration: "30 min",
+    durationMinutes: 30,
     modalities: ["presencial"],
     badge: "Para Atletas",
     description:
