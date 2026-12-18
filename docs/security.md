@@ -34,6 +34,8 @@ hace el servidor con la clave pública (`anon`) y quedan sujetas a las mismas re
   feriados, días bloqueados, largos máximos). Nada se confía a lo que valida el navegador.
 - **Frenos**: límite por IP y por mail, y captcha de Cloudflare Turnstile (se activa con las variables de entorno). El límite
   es en memoria de cada instancia del servidor: reduce el abuso pero no es infalible.
+- **Cancelación por la paciente**: la función `cancel_my_appointment` (única con `security definer`, solo para usuarios con sesión) cancela
+  únicamente el turno cuyo mail coincide con el de la sesión, hasta 24 hs antes. Las pacientes siguen sin poder editar turnos.
 - **API pública de horarios**: `GET /api/appointments` devuelve solo fechas, horas y días bloqueados; nunca datos de pacientes.
 - **Mails**: todo texto que escribe el paciente se escapa antes de ponerlo en el HTML.
 - **Descarga de datos**: `/mis-datos/descargar` filtra siempre por el mail de la sesión.
