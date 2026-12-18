@@ -49,6 +49,7 @@ export default async function AdminPage() {
   const { data, error } = await supabase
     .from("appointments")
     .select("*")
+    .is("deleted_at", null)
     .order("appointment_date", { ascending: false })
     .limit(1000);
 

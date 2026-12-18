@@ -64,7 +64,7 @@
   right: 20px;
   bottom: 20px;
   z-index: 1001;
-  width: 380px;
+  width: 340px;
   height: min(640px, calc(100dvh - 40px));
   display: flex;
   flex-direction: column;

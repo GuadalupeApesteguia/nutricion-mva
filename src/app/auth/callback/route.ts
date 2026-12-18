@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
 // Google vuelve acá después de que la persona elige su cuenta.
@@ -33,7 +34,20 @@ export async function GET(request: Request) {
     return redirectWithError(origin, msg);
   }
 
+  await clearCodeVerifier();
   return NextResponse.redirect(`${origin}/mis-datos`);
+}
+
+/** El código de verificación (PKCE) sirve una sola vez: una vez canjeado, no hace falta dejarlo guardado. */
+async function clearCodeVerifier() {
+  try {
+    const store = await cookies();
+    for (const c of store.getAll()) {
+      if (c.name.endsWith("-code-verifier")) store.delete(c.name);
+    }
+  } catch (e) {
+    console.error("[auth/callback] no se pudo borrar el code-verifier:", e instanceof Error ? e.message : e);
+  }
 }
 
 function redirectWithError(origin: string, reason: string) {

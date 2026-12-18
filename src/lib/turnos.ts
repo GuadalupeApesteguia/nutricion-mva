@@ -16,12 +16,14 @@ export interface AppointmentRow {
   id_number: string;
   sport_or_goal: string;
   notes: string;
+  // Desde 20261218000000_auditoria_legal_seguridad.sql (pueden faltar si todavía no se aplicó)
+  is_minor?: boolean;
+  guardian_name?: string | null;
+  guardian_dni?: string | null;
+  deleted_at?: string | null;
 }
 
-export interface BusySlot {
-  date: string;
-  time: string;
-}
+export type { BusySlot } from "./availability";
 
 // Código de Postgres cuando el horario ya está ocupado
 export const SLOT_TAKEN = "23505";
@@ -47,6 +49,9 @@ export function toAppointment(row: AppointmentRow): Appointment {
       idNumber: row.id_number,
       sportOrGoal: row.sport_or_goal,
       notes: row.notes,
+      isMinor: row.is_minor === true,
+      guardianName: row.guardian_name ?? undefined,
+      guardianDni: row.guardian_dni ?? undefined,
     },
   };
 }
@@ -66,6 +71,15 @@ export function toInsert(a: Appointment) {
     id_number: a.patient.idNumber.trim(),
     sport_or_goal: a.patient.sportOrGoal,
     notes: a.patient.notes ?? "",
+    // Solo si es menor: así el alta manual del admin sigue andando aunque la migración
+    // 20261218000000 todavía no se haya aplicado.
+    ...(a.patient.isMinor
+      ? {
+          is_minor: true,
+          guardian_name: a.patient.guardianName?.trim() || null,
+          guardian_dni: a.patient.guardianDni?.trim() || null,
+        }
+      : {}),
   };
 }
 

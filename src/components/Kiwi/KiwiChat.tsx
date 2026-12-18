@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SERVICES } from "@/data/services";
+import { BUSINESS } from "@/config/business";
 import type { Appointment, Modality, Service } from "@/types/booking";
 import type { BusySlot } from "@/lib/turnos";
 import { createGoogleCalendarUrl } from "@/utils/storage";
 import type { KiwiMood } from "./KiwiAvatar";
 import Kiwi3D from "./Kiwi3D";
+import { CONSENT_TEXT } from "@/config/legal";
 import {
   CHIP_BY_KEY,
   FALLBACK,
@@ -44,6 +46,11 @@ interface Msg {
 
 type Step = "idle" | "name" | "id" | "phone" | "email" | "confirm";
 
+/** Consentimiento (texto literal de la política, sin el enlace) que Kiwi lee antes de confirmar un turno. */
+const CONSENT_PLAIN = CONSENT_TEXT.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+const CONSENT_CHIP: Chip = { label: "Acepto y confirmo", action: { t: "confirm" } };
+const WEB_FORM_CHIP: Chip = { label: "Reservar desde la web", action: { t: "link", href: "/#turnero" } };
+
 interface Draft {
   service?: Service;
   modality?: Modality;
@@ -61,7 +68,7 @@ const ABORT: Chip = { label: "Cancelar reserva", action: { t: "abort" } };
 const PLACEHOLDERS: Record<Step, string> = {
   idle: "Escribile a Kiwi…",
   name: "Tu nombre y apellido",
-  id: "Tu DNI o pasaporte",
+  id: BUSINESS.dniRequired ? "Tu DNI o pasaporte" : "Tu DNI o «omitir»",
   phone: "Tu celular",
   email: "Tu mail",
   confirm: "Escribí sí o no…",
@@ -142,27 +149,47 @@ export default function KiwiChat() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, typing]);
 
+  // Al cerrar con teclado (Escape o el botón), el foco vuelve al botón que abrió el chat.
+  // El botón está oculto mientras el chat está abierto, así que se enfoca recién al mostrarse de nuevo.
+  const returnFocus = useRef(false);
+  useEffect(() => {
+    if (!open && returnFocus.current) {
+      returnFocus.current = false;
+      launcherRef.current?.focus();
+    }
+  }, [open]);
+
+  const closePanel = () => {
+    returnFocus.current = true;
+    setOpen(false);
+  };
+
   // Foco, Escape y bloqueo del scroll de la página en pantallas chicas
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closePanel();
+    };
+    // En pantallas grandes el panel tapa la mitad derecha: si la persona empieza a completar
+    // un formulario de la página, se cierra para no taparlo (el foco queda donde estaba).
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || !window.matchMedia("(min-width: 601px)").matches) return;
+      if (el.closest("[data-kiwi-panel]")) return;
+      if (el.matches("input, textarea, select")) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
     const small = window.matchMedia("(max-width: 600px)").matches;
     const previous = document.body.style.overflow;
     if (small) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
       document.body.style.overflow = previous;
     };
   }, [open]);
-
-  const closePanel = () => {
-    setOpen(false);
-    launcherRef.current?.focus();
-  };
 
   // ---------- Reserva de turnos ----------
 
@@ -194,8 +221,8 @@ export default function KiwiChat() {
       try {
         const res = await fetch("/api/appointments");
         if (!res.ok) throw new Error("no disponible");
-        const { busy } = (await res.json()) as { busy: BusySlot[] };
-        f.slots = freeSlots(busy);
+        const { busy, blocked } = (await res.json()) as { busy: BusySlot[]; blocked?: string[] };
+        f.slots = freeSlots(busy, blocked ?? [], f.draft.service!.id, f.draft.modality!);
         f.page = 0;
       } catch {
         await botSay({
@@ -241,7 +268,9 @@ export default function KiwiChat() {
     setStep(next);
     const prompts: Partial<Record<Step, string>> = {
       name: "¿Cómo te llamás? Nombre y apellido.",
-      id: "¿Cuál es tu DNI o pasaporte?",
+      id: BUSINESS.dniRequired
+        ? "¿Cuál es tu DNI o pasaporte?"
+        : "¿Cuál es tu DNI o pasaporte? Es opcional: si preferís no cargarlo, escribí «omitir».",
       phone: "¿Y tu número de celular? Es el que Virginia usa para escribirte por WhatsApp.",
       email: "Por último, ¿cuál es tu mail? Ahí te llega la confirmación.",
     };
@@ -257,11 +286,14 @@ export default function KiwiChat() {
         `• Consulta: ${d.service?.name} (${d.modality === "online" ? "online" : "presencial"})\n` +
         `• Día: ${longDate(d.date!)}, ${d.time} hs\n` +
         `• A nombre de: ${d.name}\n` +
-        `• DNI/Pasaporte: ${d.idNumber}\n` +
+        (d.idNumber ? `• DNI/Pasaporte: ${d.idNumber}\n` : "") +
         `• Celular: ${d.phone}\n` +
-        `• Mail: ${d.email}\n\n¿Confirmo el turno?`,
+        `• Mail: ${d.email}\n\n` +
+        `Para reservar necesito tu consentimiento:\n${CONSENT_PLAIN}\n` +
+        `Más info en la política de privacidad: ${window.location.origin}/privacidad\n\n` +
+        `Este chat es para mayores de 18 años; si el turno es de una persona menor, reservalo desde la web.`,
       mood: "happy",
-      chips: [{ label: "Sí, confirmar", action: { t: "confirm" } }, ABORT],
+      chips: [CONSENT_CHIP, WEB_FORM_CHIP, ABORT],
       private: true,
     });
   };
@@ -286,7 +318,10 @@ export default function KiwiChat() {
             idNumber: d.idNumber,
             sportOrGoal: "Rendimiento deportivo general",
             notes: "Reservado desde el chat con Kiwi",
+            isMinor: false,
           },
+          // El consentimiento lo da la persona al tocar «Acepto y confirmo»
+          consent: true,
         }),
       });
       const data = await res.json();
@@ -298,6 +333,14 @@ export default function KiwiChat() {
         setStep("idle");
         await botSay({ text: "Uy, ese horario se acaba de ocupar. Elegí otro, por favor.", mood: "think" });
         await showSlots();
+        return;
+      }
+      if (res.status === 400 && /persona/.test(String(data?.error ?? ""))) {
+        await botSay({
+          text: "Por seguridad esta reserva tenés que hacerla desde el formulario de la web.",
+          mood: "think",
+          chips: [WEB_FORM_CHIP, ABORT],
+        });
         return;
       }
       if (!res.ok) {
@@ -365,6 +408,10 @@ export default function KiwiChat() {
         f.draft.name = value;
         return askStep("id");
       case "id":
+        if (!BUSINESS.dniRequired && /^(omitir|omito|no|paso|saltar|prefiero no)\b/.test(normalize(value))) {
+          f.draft.idNumber = undefined;
+          return askStep("phone");
+        }
         if (!validate.id(value)) {
           return botSay({ text: "Ese DNI o pasaporte no parece completo. ¿Me lo repetís?", mood: "think", chips: [ABORT] });
         }
@@ -384,12 +431,19 @@ export default function KiwiChat() {
         return showSummary();
       case "confirm": {
         const t = normalize(value);
-        if (/^(si|sii|dale|ok|okey|confirmo|confirmar|listo|de una)\b/.test(t)) return confirmBooking();
+        if (/^(acepto|si acepto|acepto y confirmo)\b/.test(t)) return confirmBooking();
+        if (/^(si|sii|dale|ok|okey|confirmo|confirmar|listo|de una)\b/.test(t)) {
+          return botSay({
+            text: "Para confirmar necesito que aceptes de forma expresa el consentimiento: tocá «Acepto y confirmo» o escribí «acepto».",
+            mood: "think",
+            chips: [CONSENT_CHIP, WEB_FORM_CHIP, ABORT],
+          });
+        }
         if (/^(no|nop|cancelar|cancela)\b/.test(t)) return abort();
         return botSay({
-          text: "¿Confirmo el turno con esos datos?",
+          text: "¿Aceptás el consentimiento y confirmo el turno con esos datos?",
           mood: "think",
-          chips: [{ label: "Sí, confirmar", action: { t: "confirm" } }, ABORT],
+          chips: [CONSENT_CHIP, WEB_FORM_CHIP, ABORT],
         });
       }
     }
@@ -478,6 +532,8 @@ export default function KiwiChat() {
 
   /** Pregunta a la IA con los últimos mensajes; devuelve null si no se pudo. */
   const askAI = async (text: string): Promise<AiReply | null> => {
+    // Con la IA apagada (BUSINESS.kiwiAiEnabled) Kiwi usa solo sus respuestas guionadas y no llama al servidor
+    if (!BUSINESS.kiwiAiEnabled) return null;
     const history = [...messages.filter((m) => !m.private), { from: "user" as const, text }].slice(-10).map((m) => ({
       role: m.from === "user" ? "user" : "assistant",
       content: m.text,
@@ -546,7 +602,13 @@ export default function KiwiChat() {
         </div>
 
       {open && (
-        <section className={s.panel} role="dialog" aria-label="Chat con Kiwi, el asistente de Virginia">
+        <section
+          className={s.panel}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="kiwi-title"
+          data-kiwi-panel
+        >
           <header className={s.header}>
             <button type="button" className={s.close} aria-label="Cerrar el chat" onClick={closePanel}>
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className={s.iconBack}>
@@ -565,7 +627,9 @@ export default function KiwiChat() {
               />
             </span>
             <div className={s.headText}>
-              <p className={s.name}>Kiwi</p>
+              <p className={s.name} id="kiwi-title">
+                Kiwi, el asistente de Virginia
+              </p>
               <p className={s.status}>● Asistente de mva nutrición</p>
             </div>
           </header>
@@ -620,7 +684,11 @@ export default function KiwiChat() {
               </svg>
             </button>
           </form>
-          <p className={s.note}>Respuestas orientativas generadas por IA: no reemplazan la consulta. No compartas datos personales.</p>
+          <p className={s.note}>
+            {BUSINESS.kiwiAiEnabled
+              ? "Respuestas orientativas generadas por IA (Google Gemini): no reemplazan la consulta. No compartas datos personales."
+              : "Asistente automático. No reemplaza la consulta."}
+          </p>
         </section>
       )}
     </>

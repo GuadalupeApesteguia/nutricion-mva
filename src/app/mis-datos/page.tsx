@@ -4,6 +4,10 @@ import Logo from "@/components/Logo";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import GoogleLoginButton from "./GoogleLoginButton";
+import ConsentGate from "./ConsentGate";
+import DataRights from "./DataRights";
+import SiteFooter from "@/components/SiteFooter";
+import { BUSINESS } from "@/config/business";
 import AnthropometryPanel from "./AnthropometryPanel";
 import { toDetail, toHistory, type MeasurementRow } from "@/lib/antropometria";
 import { sortAppointments, toAppointment, todayInArgentina, type AppointmentRow } from "@/lib/turnos";
@@ -25,15 +29,17 @@ export const metadata: Metadata = {
 export default async function MisDatosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; motivo?: string }>;
+  searchParams: Promise<{ error?: string; motivo?: string; consentError?: string }>;
 }) {
-  const { error, motivo } = await searchParams;
+  const { error, motivo, consentError } = await searchParams;
 
   let user = null;
   let sessionError: string | null = null;
   // Mediciones del paciente: null = la base todavía no está creada
   let rows: MeasurementRow[] | null = null;
   let isAdmin = false;
+  // ¿Aceptó la política vigente? Sin eso no se cargan ni se muestran sus datos.
+  let hasConsent = false;
   // Próximos turnos del paciente: null = no se pudieron consultar
   let turnos: Appointment[] | null = null;
   const today = todayInArgentina();
@@ -45,6 +51,19 @@ export default async function MisDatosPage({
 
       if (user?.email) {
         const email = user.email.toLowerCase();
+
+        const consent = await supabase
+          .from("consents")
+          .select("id")
+          .eq("email", email)
+          .eq("policy_version", BUSINESS.privacyPolicyVersion)
+          .limit(1);
+        if (consent.error) console.error("[mis-datos] consentimiento:", consent.error.message);
+        hasConsent = !consent.error && (consent.data?.length ?? 0) > 0;
+      }
+
+      if (user?.email && hasConsent) {
+        const email = user.email.toLowerCase();
         // Las reglas de la base (RLS) ya limitan lo que se puede leer;
         // además filtramos por el mail para que un admin vea solo lo suyo acá.
         const [meas, adm, apps] = await Promise.all([
@@ -52,12 +71,14 @@ export default async function MisDatosPage({
             .from("measurements")
             .select("*, patients!inner(email)")
             .eq("patients.email", email)
+            .is("deleted_at", null)
             .order("measured_on", { ascending: true }),
           supabase.from("admins").select("email").eq("email", email).maybeSingle(),
           supabase
             .from("appointments")
             .select("*")
             .eq("email", email)
+            .is("deleted_at", null)
             .gte("appointment_date", today)
             .in("status", ["confirmado", "pendiente"]),
         ]);
@@ -93,6 +114,7 @@ export default async function MisDatosPage({
   const avatar = user?.user_metadata?.avatar_url as string | undefined;
 
   return (
+    <>
     <main className={s.page}>
       <header className={s.header}>
         <div className={s.wrap}>
@@ -151,6 +173,9 @@ export default async function MisDatosPage({
               </p>
             </div>
           </section>
+        ) : !hasConsent ? (
+          /* ---------- Con sesión pero sin consentimiento vigente ---------- */
+          <ConsentGate failed={consentError === "1" || consentError === "2" ? consentError : null} />
         ) : (
           /* ---------- Con sesión: panel del paciente ---------- */
           <section className={s.panel}>
@@ -225,7 +250,7 @@ export default async function MisDatosPage({
 
             <div className={s.grid}>
               <article className={`${s.card} ${s.cardWide}`}>
-                <span className={s.cardEyebrow}>04 · Turnos</span>
+                <span className={s.cardEyebrow}>Turnos</span>
                 <h2 className={s.cardTitle}>Mis turnos</h2>
                 <div className={s.empty}>
                   {turnos === null ? (
@@ -252,10 +277,13 @@ export default async function MisDatosPage({
                   </Link>
                 </div>
               </article>
+              <DataRights email={user.email ?? ""} />
             </div>
           </section>
         )}
       </div>
     </main>
+    <SiteFooter />
+    </>
   );
 }
