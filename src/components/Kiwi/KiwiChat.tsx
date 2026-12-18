@@ -9,6 +9,7 @@ import type { BusySlot } from "@/lib/turnos";
 import { createGoogleCalendarUrl } from "@/utils/storage";
 import KiwiAvatar, { type KiwiMood } from "./KiwiAvatar";
 import {
+  CHIP_BY_KEY,
   FALLBACK,
   GREETING,
   MENU,
@@ -22,6 +23,7 @@ import {
   validate,
   whatsappLink,
   type Action,
+  type AiReply,
   type Chip,
   type IntentId,
   type Reply,
@@ -447,9 +449,51 @@ export default function KiwiChat() {
     }
     if (f.step !== "idle") return handleData(text);
 
+    // Consultas de salud: siempre la respuesta fija que deriva a Virginia
     const id = detectIntent(text);
+    if (id === "medical") return runIntent(id);
+
+    const ai = await askAI(text);
+    if (ai) {
+      push({
+        from: "bot",
+        text: ai.reply,
+        mood: ai.mood,
+        chips: ai.start_booking ? undefined : ai.chips.map((key) => CHIP_BY_KEY[key]),
+      });
+      if (ai.start_booking) await startBooking();
+      return;
+    }
+
+    // Sin IA (sin conexión, límite de uso, etc.): respuestas guionadas
     if (id) return runIntent(id);
     return botSay(FALLBACK);
+  };
+
+  /** Pregunta a la IA con los últimos mensajes; devuelve null si no se pudo. */
+  const askAI = async (text: string): Promise<AiReply | null> => {
+    const history = [...messages, { from: "user" as const, text }].slice(-10).map((m) => ({
+      role: m.from === "user" ? "user" : "assistant",
+      content: m.text,
+    }));
+    setTyping(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const res = await fetch("/api/kiwi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as AiReply;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      setTyping(false);
+    }
   };
 
   if (pathname.startsWith("/admin")) return null;

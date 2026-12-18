@@ -194,6 +194,29 @@ export const FALLBACK: Reply = {
   chips: [...MENU.slice(0, 3), toWhatsApp("Escribirle a Virginia", "¡Hola Virginia! Te escribo desde la web.")],
 };
 
+// ---------- Respuestas con IA ----------
+
+export const AI_CHIP_KEYS = ["book", "plan", "snacks", "services", "place", "whatsapp"] as const;
+export type AiChipKey = (typeof AI_CHIP_KEYS)[number];
+export const AI_MOODS = ["happy", "think", "celebrate", "wave"] as const;
+
+/** Lo que devuelve /api/kiwi. */
+export interface AiReply {
+  reply: string;
+  mood: (typeof AI_MOODS)[number];
+  chips: AiChipKey[];
+  start_booking: boolean;
+}
+
+export const CHIP_BY_KEY: Record<AiChipKey, Chip> = {
+  book: intent("Reservar turno", "book"),
+  plan: intent("Ver mi plan", "plan"),
+  snacks: intent("Ideas de colaciones", "snacks"),
+  services: intent("Ver las consultas", "services"),
+  place: intent("Dónde atiende", "place"),
+  whatsapp: toWhatsApp("Escribirle a Virginia", "¡Hola Virginia! Te escribo desde la web."),
+};
+
 // ---------- Turnos ----------
 
 const pad = (n: number) => String(n).padStart(2, "0");
