@@ -6,7 +6,8 @@ import RevealTitle from "@/components/RevealTitle";
 import { Service, Modality, PatientData, Appointment } from "@/types/booking";
 import { SERVICES, PRACTICE_LOCATIONS } from "@/data/services";
 import { BUSINESS } from "@/config/business";
-import { CONSENT_TEXT, CONSENT_TEXT_MINOR, bookingInfoNotice, splitLink } from "@/config/legal";
+import { CONSENT_TEXT, CONSENT_TEXT_MINOR, bookingInfoNotice } from "@/config/legal";
+import TextWithLink from "@/components/TextWithLink";
 import {
   buildWhatsAppLink,
   createGoogleCalendarUrl,
@@ -80,21 +81,6 @@ declare global {
   interface Window {
     turnstile?: TurnstileApi;
   }
-}
-
-/** Texto con un enlace [texto](/ruta): el enlace se abre en pestaña nueva para no perder el formulario. */
-function TextWithLink({ text }: { text: string }) {
-  const parts = splitLink(text);
-  if (!parts) return <>{text}</>;
-  return (
-    <>
-      {parts.before}
-      <a href={parts.href} target="_blank" rel="noopener" style={{ color: "var(--primary-800)", fontWeight: 700, textDecoration: "underline" }}>
-        {parts.label}
-      </a>
-      {parts.after}
-    </>
-  );
 }
 
 /** Aviso informativo bajo el formulario; "Política de privacidad" es un enlace. REVISIÓN LEGAL (ver config/legal.ts). */
