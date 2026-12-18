@@ -622,7 +622,7 @@ export default function KiwiChat() {
               </svg>
             </button>
           </form>
-          <p className={s.note}>Las respuestas las genera una IA. No compartas datos de salud por acá.</p>
+          <p className={s.note}>Respuestas orientativas generadas por IA: no reemplazan la consulta. No compartas datos personales.</p>
         </section>
       )}
     </>

@@ -58,9 +58,10 @@ export default function PrivacidadPage() {
         <li>Resend: envía los mails de confirmación de turnos.</li>
         <li>
           Google (Gemini): responde, con inteligencia artificial, las preguntas libres que escribís en el chat
-          con Kiwi. Google puede usar esos mensajes para mejorar sus servicios, así que conviene no escribir
-          ahí datos de salud ni personales. Los datos que cargás para reservar un turno no se envían a la
-          inteligencia artificial.
+          con Kiwi. Sus respuestas son orientativas y no reemplazan la consulta. Google puede usar esos
+          mensajes para mejorar sus servicios, así que no escribas ahí datos que te identifiquen (nombre,
+          DNI, teléfono, mail). Los datos que cargás para reservar un turno no se envían a la inteligencia
+          artificial.
         </li>
       </ul>
       <p>Estos servicios pueden guardar los datos en servidores fuera de la Argentina.</p>
