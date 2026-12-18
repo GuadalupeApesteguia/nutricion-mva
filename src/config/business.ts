@@ -18,6 +18,8 @@ export interface Business {
   postgraduateTitle: string | null;
   legalAddress: string;
   email: string;
+  /** Dirección pública de la web (sin barra final). COMPLETAR cuando haya dominio propio. */
+  siteUrl: string;
   whatsapp: string;
   whatsappDisplay: string;
   instagramHandle: string;
@@ -51,6 +53,7 @@ export const BUSINESS: Business = {
   postgraduateTitle: null,
   legalAddress: "Paraguay 316, Planta Baja, Bahía Blanca, Buenos Aires",
   email: "nutricion.mva@gmail.com",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://nutricion-mva.vercel.app",
   whatsapp: "5492915346270",
   whatsappDisplay: "+54 9 291 534-6270",
   instagramHandle: "@nutricion.mva",

@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { BUSINESS } from "@/config/business";
 import { Jost, Sacramento } from "next/font/google";
 import KiwiChat from "@/components/Kiwi/KiwiChat";
 import "./globals.css";
@@ -17,34 +18,33 @@ const sacramento = Sacramento({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(BUSINESS.siteUrl),
+  alternates: { canonical: "/" },
   title: "Virginia Apesteguia | Nutrición Deportiva & Antropometría ISAK II - Turnos Online",
   description:
-    "Turnero online y presencial de la Lic. Virginia Apesteguia (@nutricion.mva). Especialista en nutrición deportiva, antropometría ISAK II y recomposición corporal en Bahía Blanca y modalidad online.",
-  keywords: [
-    "nutrición deportiva",
-    "Virginia Apesteguia",
-    "nutricion.mva",
-    "antropometría ISAK II",
-    "turnero nutricionista",
-    "Bahía Blanca",
-    "nutrición online",
-    "plicometría",
-    "rendimiento deportivo",
-  ],
+    "Turnero online y presencial de la Lic. Virginia Apesteguia (@nutricion.mva). Nutrición deportiva, antropometría ISAK II y recomposición corporal en Bahía Blanca y modalidad online.",
   openGraph: {
     title: "Lic. Virginia Apesteguia | Turnero Online - Nutrición Deportiva",
     description:
       "Reserva tu turno para consulta presencial en Bahía Blanca o asesoramiento nutricional online en minutos.",
     images: [
       {
-        url: "/nutrition_hero_banner.jpg",
+        url: "/og.jpg",
         width: 1200,
         height: 630,
         alt: "Virginia Apesteguia Nutrición Deportiva",
       },
     ],
     type: "website",
+    locale: "es_AR",
+    siteName: "Nutrición MVA",
+    url: "/",
   },
 };
 
@@ -55,9 +55,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" data-scroll-behavior="smooth" className={`${jost.variable} ${sacramento.variable}`}>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      </head>
       <body>
         {children}
         <KiwiChat />

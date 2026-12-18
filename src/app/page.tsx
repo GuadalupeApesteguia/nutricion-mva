@@ -9,6 +9,7 @@ import TurneroOnline from "@/components/BookingFlow/TurneroOnline";
 import SiteFooter from "@/components/SiteFooter";
 import { BUSINESS } from "@/config/business";
 import { turnstileSiteKey } from "@/lib/turnstile";
+import { professionalServiceJsonLd } from "@/lib/structured-data";
 import { FAQS, NUTRITIONIST_INFO, PRACTICE_LOCATIONS, SERVICES } from "@/data/services";
 
 const TINTS = ["#f8e9e8", "#eaf5e5", "#f3ece1", "#f8e9e8"];
@@ -26,6 +27,11 @@ function Arrow() {
 export default function Home() {
   return (
     <main className={s.page}>
+      <script
+        type="application/ld+json"
+        // "<" escapado para que ningún texto pueda cerrar la etiqueta
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(professionalServiceJsonLd()).replace(/</g, "\\u003c") }}
+      />
       <header className={s.header}>
         <div className={s.headerInner}>
           <Logo href="#inicio" />
