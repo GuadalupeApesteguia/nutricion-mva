@@ -267,9 +267,19 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 12px 14px 16px;
+  padding: 12px 14px 6px;
   background: #fffdfb;
   border-top: 1px solid #f0dedc;
+}
+
+.note {
+  margin: 0;
+  padding: 0 14px 12px;
+  background: #fffdfb;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  color: #7a6b68;
 }
 
 .input {

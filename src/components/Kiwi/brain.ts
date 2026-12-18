@@ -74,7 +74,7 @@ export function normalize(text: string): string {
 
 // El orden importa: la primera regla que coincide gana.
 const RULES: [IntentId, RegExp][] = [
-  ["medical", /(diabet|celiac|embaraz|lactanc|hipotiroid|hipertens|colesterol|anemia|medicacion|medicamento|enfermedad|alergi|intoleran|anorexi|bulimi|gastritis|sindrome|trastorno|bajar \d+|kilos? en)/],
+  ["medical", /(diabet|celiac|embaraz|lactanc|hipotiroid|hipertens|colesterol|anemia|medicacion|medicamento|enfermedad|alergi|intoleran|anorexi|bulimi|gastritis|sindrome|trastorno|bajar \d+|kilos? en|enferm|cirugia|operaci|lesion|dolor|duele|duelen|pastilla|tiroides|ovario|reflujo|colon\b|intestin|insulina|glucosa|presion|hipoglucemia|cancer|oncolog|depresion|ansiedad|obesidad|sobrepeso)/],
   ["cancel", /(cancel|reprogram|anular|cambiar (el |mi )?turno|mover (el |mi )?turno|postergar)/],
   ["plan", /(mi plan|ver mi plan|mis datos|mi espacio|mis mediciones|mi evolucion|mis resultados|plan alimentario|plan nutricional|cuando (me )?(llega|entregan|mandan|envian)|demora)/],
   ["book", /(turno|reserv|agendar|agenda|cita\b|quiero atenderme|sacar un)/],
