@@ -25,9 +25,15 @@ Archivo: `supabase/migrations/20261218000000_auditoria_legal_seguridad.sql`.
 Para aplicarla: pegar el archivo en el SQL Editor de Supabase, o `supabase db push` con el proyecto vinculado.
 Orden de las migraciones: `20261113…antropometria`, `20261204…turnos`, `20261217…turnos_hardening`, `20261218…auditoria_legal_seguridad`.
 
-> **Importante:** la escribí a mano y **no pude probarla contra una base real**. Conviene aplicarla primero en un proyecto de
-> prueba (o revisarla con alguien) antes de producción. Hace que nadie pueda borrar turnos, pacientes ni mediciones desde la web
-> (solo baja lógica).
+> **Revisada y probada en una base Postgres simulada** (no en Supabase real): corre completa, se puede volver a correr, y se
+> comprobaron ~30 casos de permisos (reserva de visitante, horario repetido, jueves presencial, día bloqueado, menores, que el
+> visitante no lea datos, que cada paciente vea solo lo suyo, que nadie borre y que la baja lógica libere el horario).
+> Igual conviene aplicarla primero en un proyecto de prueba antes de producción. Nadie puede borrar turnos, pacientes ni
+> mediciones desde la web (solo baja lógica).
+>
+> Límite que sigue existiendo (ya estaba antes): la clave pública de Supabase permite a cualquiera reservar llamando directo a la
+> API, salteándose el captcha, el límite de intentos y la regla de feriados del servidor. La base igual impone horarios, jueves,
+> días bloqueados y un turno por horario. Cerrarlo del todo exige reservar solo desde el servidor con la clave de servicio (decisión pendiente).
 
 ## Variables de entorno nuevas
 
