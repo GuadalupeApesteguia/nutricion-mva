@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBlockReason, getAvailableSlots, isSlotBookable, nowInArgentina } from "./availability";
+import { canCancelOnline, dayBlockReason, getAvailableSlots, hoursUntil, isSlotBookable, nowInArgentina } from "./availability";
 
 // Argentina es UTC-3 todo el año (sin horario de verano).
 const AR = (iso: string) => new Date(`${iso}-03:00`);
@@ -117,4 +117,17 @@ describe("isSlotBookable (lo que valida el servidor)", () => {
   it("libre", () => expect(isSlotBookable("2027-01-12", "09:30", "consulta-online", "online", ctx)).toBe("ok"));
   it("ocupado", () => expect(isSlotBookable("2027-01-12", "10:30", "consulta-online", "online", ctx)).toBe("ocupado"));
   it("horario que no existe", () => expect(isSlotBookable("2027-01-12", "03:03", "consulta-online", "online", ctx)).toBe("no-disponible"));
+});
+
+describe("cancelación por la paciente", () => {
+  const now = new Date("2026-12-21T12:00:00-03:00");
+  it("calcula las horas que faltan en hora argentina", () => {
+    expect(hoursUntil("2026-12-22", "12:00", now)).toBe(24);
+    expect(hoursUntil("2026-12-21", "10:30", now)).toBeLessThan(0);
+  });
+  it("permite cancelar con 24 hs o más y no con menos", () => {
+    expect(canCancelOnline("2026-12-22", "12:00", now, 24)).toBe(true);
+    expect(canCancelOnline("2026-12-22", "11:30", now, 24)).toBe(false);
+    expect(canCancelOnline("2026-12-30", "09:00", now, 24)).toBe(true);
+  });
 });

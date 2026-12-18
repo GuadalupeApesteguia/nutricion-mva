@@ -177,6 +177,17 @@ export function isSlotBookable(
   return slot.status === "ocupado" ? "ocupado" : "ok";
 }
 
+/** Horas que faltan para el turno (hora de Argentina); negativo si ya pasó. */
+export function hoursUntil(date: string, time: string, now: Date): number {
+  const start = new Date(`${date}T${time.slice(0, 5)}:00-03:00`);
+  return (start.getTime() - now.getTime()) / 3_600_000;
+}
+
+/** ¿La paciente todavía puede cancelar por su cuenta? (si no, tiene que escribirle a Virginia) */
+export function canCancelOnline(date: string, time: string, now: Date, minHours: number): boolean {
+  return hoursUntil(date, time, now) >= minHours;
+}
+
 /** Dónde se atiende ese día, para mostrar en el resumen, los mails y el calendario del paciente. */
 export function venueFor(
   date: string,

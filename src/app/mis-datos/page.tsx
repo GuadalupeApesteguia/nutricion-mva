@@ -6,6 +6,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import GoogleLoginButton from "./GoogleLoginButton";
 import ConsentGate from "./ConsentGate";
 import DataRights from "./DataRights";
+import CancelTurno from "./CancelTurno";
+import { canCancelOnline } from "@/lib/availability";
 import SiteFooter from "@/components/SiteFooter";
 import { BUSINESS } from "@/config/business";
 import AnthropometryPanel from "./AnthropometryPanel";
@@ -268,6 +270,11 @@ export default async function MisDatosPage({
                             {t.serviceName} ({t.modality === "online" ? "por videollamada" : "presencial"})
                             {t.status === "pendiente" && ", a confirmar"}
                           </span>
+                          <CancelTurno
+                            id={t.id}
+                            canCancel={canCancelOnline(t.date, t.time, new Date(), BUSINESS.cancellationHours)}
+                            whatsappUrl={`https://wa.me/${BUSINESS.whatsapp}?text=${encodeURIComponent(`Hola Virginia, necesito cancelar mi turno ${t.id} del ${t.date} a las ${t.time} hs.`)}`}
+                          />
                         </li>
                       ))}
                     </ul>
