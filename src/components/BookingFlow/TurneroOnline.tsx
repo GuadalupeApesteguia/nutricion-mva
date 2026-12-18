@@ -916,7 +916,7 @@ export default function TurneroOnline() {
                 </button>
               </div>
               <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", textAlign: "center" }}>
-                Podés cancelar o reprogramar hasta 24 h antes desde Mi espacio.
+                Para cancelar o reprogramar, escribile a Virginia por WhatsApp con al menos 24 h de anticipación.
               </p>
             </form>
           </div>

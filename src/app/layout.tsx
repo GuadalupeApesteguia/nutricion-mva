@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Jost, Sacramento } from "next/font/google";
+import KiwiChat from "@/components/Kiwi/KiwiChat";
 import "./globals.css";
 
 // Letras del diseño: Jost para todo, Sacramento para "mva" y las palabras destacadas
@@ -57,7 +58,10 @@ export default function RootLayout({
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <KiwiChat />
+      </body>
     </html>
   );
 }
